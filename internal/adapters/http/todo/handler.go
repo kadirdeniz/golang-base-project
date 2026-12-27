@@ -30,6 +30,7 @@ func NewHandler(service Service) *Handler {
 // @Header   201  {string} Location "The new todo's URL"
 // @Failure  400  {object} problem.Details
 // @Failure  413  {object} problem.Details
+// @Failure  415  {object} problem.Details
 // @Failure  422  {object} problem.Details
 // @Failure  500  {object} problem.Details
 // @Failure  503  {object} problem.Details

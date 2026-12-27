@@ -88,13 +88,29 @@ var _ = Describe("Create", func() {
 		Expect(service.CreateCalls()).To(BeEmpty())
 	})
 
-	It("rejects a body that is not JSON", func(ctx SpecContext) {
-		resp := create(ctx, `Buy milk`, fiber.MIMETextPlain)
+	It("accepts JSON with a charset", func(ctx SpecContext) {
+		resp := create(ctx, `{"title":"Buy milk"}`, "application/json; charset=utf-8")
 
-		Expect(resp.StatusCode).To(And(BeNumerically(">=", 400), BeNumerically("<", 500)))
-		Expect(resp).To(HaveHTTPHeaderWithValue("Content-Type", "application/problem+json"))
-		Expect(service.CreateCalls()).To(BeEmpty())
+		Expect(resp).To(HaveHTTPStatus(nethttp.StatusCreated))
 	})
+
+	DescribeTable("answers 415 to a body that is not JSON without calling the service",
+		func(ctx SpecContext, body, contentType string) {
+			resp := create(ctx, body, contentType)
+
+			Expect(resp).To(HaveHTTPStatus(nethttp.StatusUnsupportedMediaType))
+			Expect(resp).To(HaveHTTPHeaderWithValue(fiber.HeaderContentType, "application/problem+json"))
+			Expect(resp).To(HaveHTTPBody(MatchJSON(`{"type":"about:blank","title":"Unsupported Media Type","status":415,"requestId":"test-request-id"}`)))
+			Expect(service.CreateCalls()).To(BeEmpty())
+		},
+		Entry("text", `Buy milk`, fiber.MIMETextPlain),
+		Entry("a form", `title=Buy+milk&id=mine`, fiber.MIMEApplicationForm),
+		Entry("a multipart form",
+			"--b\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nBuy milk\r\n--b\r\nContent-Disposition: form-data; name=\"id\"\r\n\r\nmine\r\n--b--\r\n",
+			fiber.MIMEMultipartForm+"; boundary=b"),
+		Entry("XML", `<CreateRequest><title>Buy milk</title><id>mine</id></CreateRequest>`, fiber.MIMEApplicationXML),
+		Entry("no Content-Type", `{"title":"Buy milk"}`, ""),
+	)
 
 	It("answers 413 to a body over the limit", func(ctx SpecContext) {
 		resp := create(ctx, `{"title":"`+strings.Repeat("a", 2<<20)+`"}`, fiber.MIMEApplicationJSON)

@@ -68,6 +68,7 @@ func NewServer(cfg configs.Config, logger Logger, db Pinger, routers ...Router) 
 	}
 
 	v1 := app.Group("/api/v1")
+	v1.Use(middleware.RequireJSON())
 	for _, router := range routers {
 		router.Register(v1)
 	}

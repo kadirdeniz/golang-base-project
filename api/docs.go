@@ -138,6 +138,16 @@ const docTemplate = `{
                         },
                         "description": "Request Entity Too Large"
                     },
+                    "415": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/problem.Details"
+                                }
+                            }
+                        },
+                        "description": "Unsupported Media Type"
+                    },
                     "422": {
                         "content": {
                             "application/json": {

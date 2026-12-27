@@ -44,7 +44,9 @@ func post(ctx SpecContext, service httptodo.Service, body, contentType string) *
 	GinkgoHelper()
 
 	req := httptest.NewRequestWithContext(ctx, nethttp.MethodPost, "/api/v1/todos", strings.NewReader(body))
-	req.Header.Set(fiber.HeaderContentType, contentType)
+	if contentType != "" {
+		req.Header.Set(fiber.HeaderContentType, contentType)
+	}
 	req.Header.Set(fiber.HeaderXRequestID, "test-request-id")
 
 	return serve(req, service)
