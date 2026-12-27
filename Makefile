@@ -7,6 +7,7 @@ MOCKERY_VERSION = v3.9.1
 MOCKERY = bin/mockery-$(MOCKERY_VERSION)/mockery
 MOCKERY_ARCHIVE = mockery_$(MOCKERY_VERSION:v%=%)_$(shell uname -s)_$(subst aarch64,arm64,$(shell uname -m)).tar.gz
 
+IMAGE = $(shell awk '$$1 == "module" { n = split($$2, part, "/"); print part[n]; exit }' go.mod)-api
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
 MIGRATIONS_DIR = internal/adapters/database/migrations
@@ -40,7 +41,7 @@ generate: $(MOCKERY) ## Generate the OpenAPI spec, the Wire code and the mocks
 	$(MOCKERY)
 
 build: ## Build the production image
-	docker build -f build/package/api/Dockerfile --build-arg VERSION=$(VERSION) -t golang-base-project-api:$(VERSION) .
+	docker build -f build/package/api/Dockerfile --build-arg VERSION=$(VERSION) -t $(IMAGE):$(VERSION) .
 
 lint: $(GOLANGCI_LINT) ## Check Wire and run the linters
 	go tool wire diff ./cmd/...

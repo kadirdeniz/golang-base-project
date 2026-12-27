@@ -4,16 +4,17 @@ set -euo pipefail
 root="$(cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)" && pwd -P)"
 common="$(cd "$root" && cd "$(git rev-parse --git-common-dir)" && pwd -P)"
 main="$(dirname "$common")"
+prefix="$(awk '$1 == "module" { n = split($2, part, "/"); print part[n]; exit }' "$root/go.mod")"
 
 if [ "$root" = "$main" ]; then
 	name=main
 	first=0
 else
-	name="$(printf '%s' "$(basename "$root")" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_-' '-')"
+	name="$(basename "$root")"
 	first=1
 fi
 
-project="golang-base-project-$name"
+project="$(printf '%s' "$prefix-$name" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_-' '-')"
 slots="$common/env-slots"
 max=9
 
