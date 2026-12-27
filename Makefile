@@ -7,7 +7,7 @@ MOCKERY_VERSION = v3.9.1
 MOCKERY = bin/mockery-$(MOCKERY_VERSION)/mockery
 MOCKERY_ARCHIVE = mockery_$(MOCKERY_VERSION:v%=%)_$(shell uname -s)_$(subst aarch64,arm64,$(shell uname -m)).tar.gz
 
-VERSION ?= $(shell git describe --tags --always --dirty)
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
 MIGRATIONS_DIR = internal/adapters/database/migrations
 DSN = postgres://$$DB_USER:$$DB_PASSWORD@$$DB_HOST:$$DB_PORT/$$DB_NAME?sslmode=$$DB_SSL_MODE
