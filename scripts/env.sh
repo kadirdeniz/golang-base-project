@@ -37,8 +37,43 @@ own_slot() {
 	done
 }
 
+dotenv() {
+	local line key value number=0
+	while IFS= read -r line || [ -n "$line" ]; do
+		number=$((number + 1))
+		case "$line" in
+		'' | '#'*) continue ;;
+		esac
+
+		key="${line%%=*}"
+		value="${line#*=}"
+		case "$key" in
+		"$line" | '' | [0-9]* | *[!A-Za-z0-9_]*)
+			echo "$1:$number: expected KEY=VALUE" >&2
+			exit 1
+			;;
+		esac
+
+		case "$value" in
+		\"*\" | \'*\')
+			value="${value#?}"
+			value="${value%?}"
+			;;
+		esac
+
+		if [ -z "${!key+x}" ]; then
+			export "$key=$value"
+		fi
+	done < "$1"
+}
+
 load() {
 	local slot
+	if [ -f "$root/.env" ]; then
+		dotenv "$root/.env"
+	fi
+	dotenv "$root/.env.development"
+
 	slot="$(own_slot)"
 	if [ -n "$slot" ]; then
 		set_ports "$slot"
@@ -119,6 +154,7 @@ EOF
 }
 
 up() {
+	load
 	lock
 	allocate
 	compose up -d --wait
@@ -150,18 +186,13 @@ list() {
 
 run() {
 	local slot
+	load
 	slot="$(own_slot)"
 	if [ -z "$slot" ] || [ -z "$(compose ps -q --status running postgres)" ]; then
 		up >&2
 		slot="$(own_slot)"
 	fi
 
-	set -a
-	. "$root/.env.development"
-	if [ -f "$root/.env" ]; then
-		. "$root/.env"
-	fi
-	set +a
 	set_ports "$slot"
 	exec "$@"
 }
