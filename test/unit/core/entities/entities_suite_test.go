@@ -9,5 +9,5 @@ import (
 
 func TestEntities(t *testing.T) {
 	RegisterFailHandler(Fail)
-	RunSpecs(t, "Entities Suite")
+	RunSpecs(t, "Core Entities Suite")
 }

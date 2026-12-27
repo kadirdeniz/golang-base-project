@@ -15,7 +15,7 @@ var _ = Describe("Repository", Serial, func() {
 	var repo *tododb.Repository
 
 	BeforeEach(func(ctx SpecContext) {
-		_, err := pool.Exec(ctx, "TRUNCATE todos")
+		_, err := pool.Exec(ctx, "TRUNCATE todos CASCADE")
 		Expect(err).NotTo(HaveOccurred())
 
 		repo = tododb.NewRepository(pool)

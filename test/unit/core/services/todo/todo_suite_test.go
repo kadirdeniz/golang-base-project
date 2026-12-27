@@ -9,5 +9,5 @@ import (
 
 func TestTodo(t *testing.T) {
 	RegisterFailHandler(Fail)
-	RunSpecs(t, "Todo Service Suite")
+	RunSpecs(t, "Core Todo Suite")
 }

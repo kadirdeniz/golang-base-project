@@ -9,5 +9,5 @@ import (
 
 func TestProblem(t *testing.T) {
 	RegisterFailHandler(Fail)
-	RunSpecs(t, "Problem Suite")
+	RunSpecs(t, "HTTP Problem Suite")
 }

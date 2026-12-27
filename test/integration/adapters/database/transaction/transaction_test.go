@@ -17,7 +17,7 @@ var _ = Describe("Transactor", Serial, func() {
 	)
 
 	BeforeEach(func(ctx SpecContext) {
-		_, err := pool.Exec(ctx, "TRUNCATE transaction_probe")
+		_, err := pool.Exec(ctx, "TRUNCATE transaction_probe CASCADE")
 		Expect(err).NotTo(HaveOccurred())
 
 		transactor = database.NewTransactor(pool)
