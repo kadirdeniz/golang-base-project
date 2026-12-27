@@ -48,6 +48,22 @@ var _ = Describe("Repository", Serial, func() {
 		Expect(got.CompletedAt).To(BeTemporally("~", t.CompletedAt, time.Microsecond))
 	})
 
+	It("returns times in UTC whatever the process time zone", func(ctx SpecContext) {
+		previous := time.Local
+		time.Local = time.FixedZone("TRT", 3*60*60)
+		DeferCleanup(func() { time.Local = previous })
+
+		t := entities.NewTodo().WithTitle("Buy milk")
+		t.CompletedAt = time.Now().UTC().Truncate(time.Microsecond)
+
+		got, err := repo.Create(ctx, t)
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.CreatedAt.Location()).To(Equal(time.UTC))
+		Expect(got.UpdatedAt.Location()).To(Equal(time.UTC))
+		Expect(got.CompletedAt.Location()).To(Equal(time.UTC))
+	})
+
 	It("returns an error matching context.DeadlineExceeded when the deadline has passed", func(ctx SpecContext) {
 		expired, cancel := context.WithDeadline(ctx, time.Now().Add(-time.Second))
 		defer cancel()
