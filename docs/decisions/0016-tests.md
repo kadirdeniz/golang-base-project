@@ -5,6 +5,7 @@ Status: accepted, 2026-12-27. The e2e part comes with the frontend.
 ## Decision
 
 - Ginkgo v2 with Gomega. Specs sit next to the code as external `<pkg>_test` packages, each package with a `<pkg>_suite_test.go` calling `RunSpecs(t, "<Layer> <Name> Suite")`.
+- One spec file per use case in the core (`create_test.go`, 0008) and one per endpoint in the HTTP layer, named after the use case (`internal/adapters/http/todo/create_test.go`); helpers shared by an HTTP package's specs live in its `helpers_test.go`. A repository's specs live in its `repository_test.go`.
 - Mocks: mockery v3 with the matryer template, configured in `.mockery.yml`, generated into `test/mocks/` (never into package folders). Set the `XFunc` fields in `BeforeEach`, assert calls with `HaveExactElements`.
 - Integration specs:
   - files, suite files included, start with `//go:build integration`, and the suite passes `Label("integration")` to `RunSpecs`; a package is either all unit or all integration;

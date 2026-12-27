@@ -7,7 +7,7 @@ Status: accepted, 2026-12-27.
 - Go 1.27.5; patch releases are taken when govulncheck reports standard-library vulnerabilities. pgx is v5.14.1 or later. A dependency is added at its latest release.
 - Tools: wire, swag, goose, ginkgo and air through the go.mod `tool` directive (`go tool <name>`); golangci-lint v2.15.0 and mockery v3.9.1 as pinned binaries under `bin/`, installed by the Makefile.
 - Generated files are committed: `api/` (swag), `cmd/api/wire_gen.go` (Wire), `test/mocks/` (mockery). Never edit them; run `make generate`, which must leave no diff.
-- Before calling work done: `make fmt`, `make lint` (Wire diff and golangci-lint, integration files included), `make test`, `make build`, `make generate` with a clean `git status`, and `go run golang.org/x/vuln/cmd/govulncheck@latest ./...` with no findings. A change to the API is also smoke-tested against the running API (`make dev`, then the endpoint with `curl`).
+- Before calling work done: `make fmt`, `make lint` (Wire diff and golangci-lint, integration files included), `make test`, `make build`, `make generate` with a clean `git status`, and `go run golang.org/x/vuln/cmd/govulncheck@latest ./...` with no findings. A change to the API is also smoke-tested against the running API: `make migrate`, `make dev` in the background, the new endpoint's success and one failure with `curl` against the address `make urls` prints, then stop air.
 
 ## Why
 

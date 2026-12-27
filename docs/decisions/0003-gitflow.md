@@ -9,7 +9,8 @@ Status: accepted, 2026-12-27. Release tooling and branch protection are not buil
   - `release/<x.y.z>` from `dev`, pull request into `main`, **merge commit**; tag `v<x.y.z>` on `main`.
   - `hotfix/<x.y.z>` from `main`, pull request into `main`, **merge commit**; tag `v<x.y.z>` on `main`.
   - After a release or a hotfix, back-merge **`main` into `dev`** (not the release branch), so the tag is reachable from `dev`.
-- The squash commit's subject is the pull request title, a Conventional Commit, followed by `(#<number>)`; its body is a one-paragraph summary and the `Co-Authored-By` trailer.
+- The squash commit's subject is the pull request title, a Conventional Commit, followed by `(#<number>)`; its body is a one-paragraph summary and the `Co-Authored-By` trailer. When the owner tells Claude to merge, Claude runs `gh pr merge <number> --squash --subject "<title> (#<number>)" --body "<summary and trailer>"`. When the owner merges on GitHub, GitHub proposes the commit list as the body until the repository's squash default is set (0006).
+- A finished branch is pushed with `git push -u origin feature/<name>` and opened as a ready (not draft) pull request with `gh pr create --base dev --head feature/<name> --title "<conventional title>" --body-file <file>`.
 - While a feature is in progress, changes from `dev` are brought in with a merge (`git merge origin/dev`), never by rebasing a pushed branch.
 - Never commit directly to `main` or `dev`.
 - Commits are Conventional Commits with a scope where one applies: `feat(api):`, `fix(env):`, `test:`, `docs:`, `chore:`.

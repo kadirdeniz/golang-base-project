@@ -51,6 +51,6 @@ This repository is a reference project: a deliberately small todo app (Go API, P
 Not decided yet, so not recorded; ask the owner instead of guessing (0001):
 
 - The list API contract, decided in the design of the next slice: cursor or offset pagination, parameter names, default and maximum page size, the response envelope, total counts, ordering, cursor encoding and the invalid-cursor answer, errors for query parameters (400 or 422, and their codes), unknown query parameters, `null` or omitted fields, and the PATCH media type.
-- Deleting remote feature branches after a merge.
+- Deleting remote feature branches after a merge, and GitHub's squash-merge default message (PR title and description).
 
 Later steps: CI workflows and branch rulesets; lefthook, cocogitto and the depguard configuration; one install path for all tools; the mockery template; the future of Wire and swag v2; per-layer rules in `.claude/rules/`, skills and agents; the frontend.
