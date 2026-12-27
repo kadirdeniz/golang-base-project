@@ -152,7 +152,7 @@ run() {
 	local slot
 	slot="$(own_slot)"
 	if [ -z "$slot" ] || [ -z "$(compose ps -q --status running postgres)" ]; then
-		up
+		up >&2
 		slot="$(own_slot)"
 	fi
 
