@@ -48,25 +48,27 @@ func (bindRouter) Register(router fiber.Router) {
 	})
 }
 
-func newLogger() *httpmocks.Logger {
-	return &httpmocks.Logger{
-		InfoFunc:  func(context.Context, string, ...any) {},
-		ErrorFunc: func(context.Context, string, ...any) {},
-	}
-}
-
-func get(ctx SpecContext, cfg configs.Config, db http.Pinger, path string, routers ...http.Router) *nethttp.Response {
-	GinkgoHelper()
-
-	req := httptest.NewRequestWithContext(ctx, nethttp.MethodGet, path, nil)
-	resp, err := http.NewServer(cfg, newLogger(), db, routers...).Test(req)
-	Expect(err).NotTo(HaveOccurred())
-	DeferCleanup(resp.Body.Close)
-
-	return resp
-}
-
 var _ = Describe("Server", func() {
+	var logger *httpmocks.Logger
+
+	BeforeEach(func() {
+		logger = &httpmocks.Logger{
+			InfoFunc:  func(context.Context, string, ...any) {},
+			ErrorFunc: func(context.Context, string, ...any) {},
+		}
+	})
+
+	get := func(ctx SpecContext, cfg configs.Config, db http.Pinger, path string, routers ...http.Router) *nethttp.Response {
+		GinkgoHelper()
+
+		req := httptest.NewRequestWithContext(ctx, nethttp.MethodGet, path, nil)
+		resp, err := http.NewServer(cfg, logger, db, routers...).Test(req)
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(resp.Body.Close)
+
+		return resp
+	}
+
 	It("is alive", func(ctx SpecContext) {
 		resp := get(ctx, configs.Config{}, pinger{}, "/livez")
 
@@ -110,7 +112,7 @@ var _ = Describe("Server", func() {
 			req.Header.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
 			req.Header.Set(fiber.HeaderXRequestID, "test-request-id")
 
-			resp, err := http.NewServer(configs.Config{}, newLogger(), pinger{}, bindRouter{}).Test(req)
+			resp, err := http.NewServer(configs.Config{}, logger, pinger{}, bindRouter{}).Test(req)
 			Expect(err).NotTo(HaveOccurred())
 			DeferCleanup(resp.Body.Close)
 
@@ -135,7 +137,7 @@ var _ = Describe("Server", func() {
 	It("applies the timeouts and the body limit", func() {
 		cfg := configs.Config{API: configs.API{ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 2 * time.Minute}}
 
-		Expect(http.NewServer(cfg, newLogger(), pinger{}).Config()).To(SatisfyAll(
+		Expect(http.NewServer(cfg, logger, pinger{}).Config()).To(SatisfyAll(
 			HaveField("ReadTimeout", 10*time.Second),
 			HaveField("WriteTimeout", 15*time.Second),
 			HaveField("IdleTimeout", 2*time.Minute),
