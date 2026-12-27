@@ -1,4 +1,4 @@
-.PHONY: help env-up env-down urls dev migrate migration generate lint fmt test test-unit test-integration
+.PHONY: help build env-up env-down urls dev migrate migration generate lint fmt test test-unit test-integration
 
 GOLANGCI_LINT_VERSION = v2.15.0
 GOLANGCI_LINT = bin/golangci-lint-$(GOLANGCI_LINT_VERSION)/golangci-lint
@@ -6,6 +6,8 @@ GOLANGCI_LINT = bin/golangci-lint-$(GOLANGCI_LINT_VERSION)/golangci-lint
 MOCKERY_VERSION = v3.9.1
 MOCKERY = bin/mockery-$(MOCKERY_VERSION)/mockery
 MOCKERY_ARCHIVE = mockery_$(MOCKERY_VERSION:v%=%)_$(shell uname -s)_$(subst aarch64,arm64,$(shell uname -m)).tar.gz
+
+VERSION ?= $(shell git describe --tags --always --dirty)
 
 MIGRATIONS_DIR = internal/adapters/database/migrations
 DSN = postgres://$$DB_USER:$$DB_PASSWORD@$$DB_HOST:$$DB_PORT/$$DB_NAME?sslmode=$$DB_SSL_MODE
@@ -36,6 +38,9 @@ generate: $(MOCKERY) ## Generate the OpenAPI spec, the Wire code and the mocks
 	go tool swag init --v3.1 -d internal/adapters/http -g server.go -o api
 	go tool wire gen ./cmd/...
 	$(MOCKERY)
+
+build: ## Build the production image
+	docker build -f build/package/api/Dockerfile --build-arg VERSION=$(VERSION) -t golang-base-project-api:$(VERSION) .
 
 lint: $(GOLANGCI_LINT) ## Check Wire and run the linters
 	go tool wire diff ./cmd/...

@@ -13,6 +13,8 @@ import (
 	"github.com/kadirdeniz/golang-base-project/configs"
 )
 
+var version = "dev"
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -29,7 +31,7 @@ func main() {
 	defer cleanup()
 
 	addr := ":" + strconv.FormatUint(uint64(cfg.API.Port), 10)
-	app.logger.Info(ctx, "API listening", "addr", addr)
+	app.logger.Info(ctx, "API listening", "addr", addr, "version", version)
 	if err := app.server.Listen(addr, fiber.ListenConfig{GracefulContext: ctx, DisableStartupMessage: true}); err != nil {
 		app.logger.Fatal(ctx, "Serve the API", "error", err)
 	}
