@@ -17,7 +17,7 @@ DSN = postgres://$(DB_USER):$(DB_PASSWORD)@$(DB_HOST):$(DB_PORT)
 DSN_QUERY = sslmode=$(DB_SSL_MODE)
 GINKGO = go tool ginkgo -r --randomize-all --race --fail-on-pending --keep-going
 
-help:
+help: ## Show the targets and what they do
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 db-up: ## Start PostgreSQL and wait until it is healthy
