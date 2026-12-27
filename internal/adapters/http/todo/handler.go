@@ -46,7 +46,7 @@ func (h *Handler) Create(c fiber.Ctx) error {
 		return err
 	}
 
-	c.Location("/api/v1/todos/" + t.ID)
+	c.Location(c.Route().Path + "/" + t.ID)
 
 	return c.Status(fiber.StatusCreated).JSON(Response{
 		ID:        t.ID,
