@@ -21,6 +21,7 @@ func TestTransaction(t *testing.T) {
 var _ = BeforeSuite(func(ctx SpecContext) {
 	cfg, err := configs.Load()
 	Expect(err).NotTo(HaveOccurred())
+	Expect(cfg.DB.Name).To(HaveSuffix("_test"), "integration specs run only against a *_test database")
 
 	var closePool func()
 	pool, closePool, err = database.NewPool(ctx, cfg.DB)
