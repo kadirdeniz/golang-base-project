@@ -27,10 +27,24 @@ set_ports() {
 	export API_PORT=$((8080 + $1 * 10))
 }
 
+slot_project() {
+	sed -n 1p "$1"
+}
+
+slot_checkout() {
+	sed -n 2p "$1"
+}
+
+missing() {
+	local checkout
+	checkout="$(slot_checkout "$1")"
+	[ -n "$checkout" ] && [ ! -d "$checkout" ]
+}
+
 own_slot() {
 	local file
 	for file in "$slots"/[0-9]*; do
-		if [ -f "$file" ] && [ "$(cat "$file")" = "$project" ]; then
+		if [ -f "$file" ] && [ "$(slot_project "$file")" = "$project" ]; then
 			basename "$file"
 			return
 		fi
@@ -116,7 +130,7 @@ unlock() {
 allocate() {
 	local file slot
 	for file in "$slots"/[0-9]*; do
-		if [ -f "$file" ] && ! project_exists "$(cat "$file")"; then
+		if [ -f "$file" ] && ! project_exists "$(slot_project "$file")"; then
 			rm -f "$file"
 		fi
 	done
@@ -131,9 +145,9 @@ allocate() {
 				exit 1
 			fi
 		done
-		printf '%s\n' "$project" > "$slots/$slot"
 	fi
 
+	printf '%s\n%s\n' "$project" "$root" > "$slots/$slot"
 	set_ports "$slot"
 }
 
@@ -173,15 +187,31 @@ down() {
 }
 
 list() {
-	local file slot
-	printf '%-6s%-48s%-10s%s\n' SLOT PROJECT POSTGRES API
+	local file slot checkout
+	printf '%-6s%-48s%-10s%-6s%s\n' SLOT PROJECT POSTGRES API CHECKOUT
 	for file in "$slots"/[0-9]*; do
 		if [ -f "$file" ]; then
 			slot="$(basename "$file")"
+			checkout="$(slot_checkout "$file")"
+			if missing "$file"; then
+				checkout=missing
+			fi
 			set_ports "$slot"
-			printf '%-6s%-48s%-10s%s\n' "$slot" "$(cat "$file")" "$DB_PORT" "$API_PORT"
+			printf '%-6s%-48s%-10s%-6s%s\n' "$slot" "$(slot_project "$file")" "$DB_PORT" "$API_PORT" "$checkout"
 		fi
 	done
+}
+
+prune() {
+	local file
+	lock
+	for file in "$slots"/[0-9]*; do
+		if [ -f "$file" ] && missing "$file"; then
+			docker compose -p "$(slot_project "$file")" down --volumes --remove-orphans
+			rm -f "$file"
+		fi
+	done
+	unlock
 }
 
 run() {
@@ -198,7 +228,7 @@ run() {
 }
 
 usage() {
-	echo "Usage: scripts/env.sh <up | down | urls | logs [service] | ls | run <command...>>" >&2
+	echo "Usage: scripts/env.sh <up | down | urls | logs [service] | ls | prune | run <command...>>" >&2
 	exit 2
 }
 
@@ -216,6 +246,7 @@ logs)
 	compose logs --tail 200 "$@"
 	;;
 ls) list ;;
+prune) prune ;;
 run)
 	if [ "$#" -eq 0 ]; then
 		usage
