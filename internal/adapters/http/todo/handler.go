@@ -26,7 +26,7 @@ func NewHandler(service Service) *Handler {
 // @Accept   json
 // @Produce  json
 // @Param    body body     CreateRequest true "The todo's title"
-// @Success  201  {object} TodoResponse
+// @Success  201  {object} Response
 // @Header   201  {string} Location "The new todo's URL"
 // @Failure  400  {object} problem.Details
 // @Failure  413  {object} problem.Details
@@ -47,7 +47,7 @@ func (h *Handler) Create(c fiber.Ctx) error {
 
 	c.Location("/api/v1/todos/" + t.ID)
 
-	return c.Status(fiber.StatusCreated).JSON(TodoResponse{
+	return c.Status(fiber.StatusCreated).JSON(Response{
 		ID:        t.ID,
 		Title:     t.Title,
 		Completed: t.Completed(),

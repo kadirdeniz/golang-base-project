@@ -6,7 +6,7 @@ type CreateRequest struct {
 	Title string `json:"title" validate:"notblank,max=200"`
 }
 
-type TodoResponse struct {
+type Response struct {
 	ID        string    `json:"id"`
 	Title     string    `json:"title"`
 	Completed bool      `json:"completed"`

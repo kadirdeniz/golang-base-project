@@ -52,7 +52,7 @@ const docTemplate = `{
                 },
                 "type": "object"
             },
-            "todo.TodoResponse": {
+            "todo.Response": {
                 "properties": {
                     "completed": {
                         "type": "boolean"
@@ -104,7 +104,7 @@ const docTemplate = `{
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/todo.TodoResponse"
+                                    "$ref": "#/components/schemas/todo.Response"
                                 }
                             }
                         },
