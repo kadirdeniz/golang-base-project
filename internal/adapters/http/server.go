@@ -39,6 +39,9 @@ func NewServer(cfg configs.Config, logger Logger, db Pinger, routers ...Router) 
 		IdleTimeout:       cfg.API.IdleTimeout,
 		BodyLimit:         1 << 20,
 		StreamRequestBody: true,
+		JSONEncoder: func(v any) ([]byte, error) {
+			return json.Marshal(v)
+		},
 		JSONDecoder: func(data []byte, v any) error {
 			return json.Unmarshal(data, v, json.RejectUnknownMembers(true))
 		},

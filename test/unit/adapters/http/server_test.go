@@ -158,6 +158,18 @@ var _ = Describe("Server", func() {
 		})
 	})
 
+	It("encodes responses with encoding/json/v2, which writes an empty list as []", func(ctx SpecContext) {
+		resp := get(ctx, configs.Config{}, pinger{}, "/api/v1/list", routerFunc(func(router fiber.Router) {
+			router.Get("/list", func(c fiber.Ctx) error {
+				return c.JSON(struct {
+					Items []string `json:"items"`
+				}{})
+			})
+		}))
+
+		Expect(resp).To(HaveHTTPBody(MatchJSON(`{"items":[]}`)))
+	})
+
 	Describe("body limit", func() {
 		post := func(ctx SpecContext, title string) *nethttp.Response {
 			GinkgoHelper()
