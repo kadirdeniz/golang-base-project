@@ -5,6 +5,7 @@ import (
 	"errors"
 	nethttp "net/http"
 	"net/http/httptest"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -29,6 +30,21 @@ type pingRouter struct{}
 func (pingRouter) Register(router fiber.Router) {
 	router.Get("/ping", func(c fiber.Ctx) error {
 		return c.SendString("pong")
+	})
+}
+
+type bindRouter struct{}
+
+func (bindRouter) Register(router fiber.Router) {
+	router.Post("/bind", func(c fiber.Ctx) error {
+		var body struct {
+			Title string `json:"title"`
+		}
+		if err := c.Bind().WithoutAutoHandling().Body(&body); err != nil {
+			return err
+		}
+
+		return c.SendStatus(fiber.StatusNoContent)
 	})
 }
 
@@ -84,6 +100,36 @@ var _ = Describe("Server", func() {
 		Expect(resp).To(HaveHTTPStatus(nethttp.StatusNotFound))
 		Expect(resp).To(HaveHTTPHeaderWithValue(fiber.HeaderContentType, "application/problem+json"))
 		Expect(resp).To(HaveHTTPBody(MatchJSON(`{"type":"about:blank","title":"Not Found","status":404,"requestId":"` + resp.Header.Get(fiber.HeaderXRequestID) + `"}`)))
+	})
+
+	Describe("body limit", func() {
+		post := func(ctx SpecContext, title string) *nethttp.Response {
+			GinkgoHelper()
+
+			req := httptest.NewRequestWithContext(ctx, nethttp.MethodPost, "/api/v1/bind", strings.NewReader(`{"title":"`+title+`"}`))
+			req.Header.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
+			req.Header.Set(fiber.HeaderXRequestID, "test-request-id")
+
+			resp, err := http.NewServer(configs.Config{}, newLogger(), pinger{}, bindRouter{}).Test(req)
+			Expect(err).NotTo(HaveOccurred())
+			DeferCleanup(resp.Body.Close)
+
+			return resp
+		}
+
+		It("answers a body over 1 MiB with 413 problem details", func(ctx SpecContext) {
+			resp := post(ctx, strings.Repeat("a", 2<<20))
+
+			Expect(resp).To(HaveHTTPStatus(nethttp.StatusRequestEntityTooLarge))
+			Expect(resp).To(HaveHTTPHeaderWithValue(fiber.HeaderContentType, "application/problem+json"))
+			Expect(resp).To(HaveHTTPBody(MatchJSON(`{"type":"about:blank","title":"Request Entity Too Large","status":413,"requestId":"test-request-id"}`)))
+		})
+
+		It("binds a body just under 1 MiB", func(ctx SpecContext) {
+			resp := post(ctx, strings.Repeat("a", 1<<20-len(`{"title":""}`)-1))
+
+			Expect(resp).To(HaveHTTPStatus(nethttp.StatusNoContent))
+		})
 	})
 
 	It("applies the timeouts and the body limit", func() {

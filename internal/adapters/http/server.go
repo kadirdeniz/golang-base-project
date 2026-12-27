@@ -34,10 +34,11 @@ type Logger interface {
 // @servers.url  /api/v1
 func NewServer(cfg configs.Config, logger Logger, db Pinger, routers ...Router) *fiber.App {
 	app := fiber.New(fiber.Config{
-		ReadTimeout:  cfg.API.ReadTimeout,
-		WriteTimeout: cfg.API.WriteTimeout,
-		IdleTimeout:  cfg.API.IdleTimeout,
-		BodyLimit:    1 << 20,
+		ReadTimeout:       cfg.API.ReadTimeout,
+		WriteTimeout:      cfg.API.WriteTimeout,
+		IdleTimeout:       cfg.API.IdleTimeout,
+		BodyLimit:         1 << 20,
+		StreamRequestBody: true,
 		JSONDecoder: func(data []byte, v any) error {
 			return json.Unmarshal(data, v, json.RejectUnknownMembers(true))
 		},
