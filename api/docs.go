@@ -61,15 +61,18 @@ const docTemplate = `{
                         "type": "boolean"
                     },
                     "createdAt": {
+                        "format": "date-time",
                         "type": "string"
                     },
                     "id": {
+                        "format": "uuid",
                         "type": "string"
                     },
                     "title": {
                         "type": "string"
                     },
                     "updatedAt": {
+                        "format": "date-time",
                         "type": "string"
                     }
                 },

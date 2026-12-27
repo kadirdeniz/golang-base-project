@@ -7,9 +7,9 @@ type CreateRequest struct {
 }
 
 type Response struct {
-	ID        string    `json:"id"`
+	ID        string    `json:"id" format:"uuid"`
 	Title     string    `json:"title"`
 	Completed bool      `json:"completed"`
-	CreatedAt time.Time `json:"createdAt"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	CreatedAt time.Time `json:"createdAt" format:"date-time"`
+	UpdatedAt time.Time `json:"updatedAt" format:"date-time"`
 }
