@@ -80,6 +80,7 @@ var _ = Describe("Create", func() {
 		Entry("too long", `{"title":"`+strings.Repeat("a", 201)+`"}`, "too_long"),
 		Entry("with a NUL character", `{"title":"a\u0000b"}`, "invalid"),
 		Entry("with a line break", `{"title":"Buy\nmilk"}`, "invalid"),
+		Entry("not a string", `{"title":5}`, "invalid"),
 	)
 
 	It("answers 400 to malformed JSON", func(ctx SpecContext) {

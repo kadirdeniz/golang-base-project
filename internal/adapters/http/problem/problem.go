@@ -77,10 +77,15 @@ func describe(err error) (Details, bool) {
 	var bindErr *fiber.BindError
 	if errors.As(err, &bindErr) {
 		var semanticErr *json.SemanticError
-		if errors.As(bindErr.Err, &semanticErr) && errors.Is(semanticErr, json.ErrUnknownName) {
+		if errors.As(bindErr.Err, &semanticErr) {
+			code := "invalid"
+			if errors.Is(semanticErr, json.ErrUnknownName) {
+				code = "unknown"
+			}
+
 			return validationProblem([]FieldError{{
 				Pointer: "#" + string(semanticErr.JSONPointer),
-				Code:    "unknown",
+				Code:    code,
 			}}), false
 		}
 

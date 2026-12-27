@@ -7,6 +7,7 @@ import (
 	"fmt"
 	nethttp "net/http"
 	"net/http/httptest"
+	"reflect"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/requestid"
@@ -69,6 +70,14 @@ var _ = Describe("NewErrorHandler", func() {
 			&fiber.BindError{Source: fiber.BindSourceBody, Err: &json.SemanticError{JSONPointer: "/id", Err: json.ErrUnknownName}},
 			nethttp.StatusUnprocessableEntity,
 			`{"type":"/problems/validation-error","title":"Your request is not valid.","status":422,"requestId":"test-request-id","errors":[{"pointer":"#/id","code":"unknown"}]}`),
+		Entry("a member of the wrong type",
+			&fiber.BindError{Source: fiber.BindSourceBody, Err: &json.SemanticError{JSONPointer: "/title", JSONKind: '0', GoType: reflect.TypeFor[string]()}},
+			nethttp.StatusUnprocessableEntity,
+			`{"type":"/problems/validation-error","title":"Your request is not valid.","status":422,"requestId":"test-request-id","errors":[{"pointer":"#/title","code":"invalid"}]}`),
+		Entry("a body of the wrong type",
+			&fiber.BindError{Source: fiber.BindSourceBody, Err: &json.SemanticError{JSONKind: '[', GoType: reflect.TypeFor[struct{}]()}},
+			nethttp.StatusUnprocessableEntity,
+			`{"type":"/problems/validation-error","title":"Your request is not valid.","status":422,"requestId":"test-request-id","errors":[{"pointer":"#","code":"invalid"}]}`),
 		Entry("a body that is not valid JSON",
 			&fiber.BindError{Source: fiber.BindSourceBody, Err: errors.New("unexpected end of JSON input")},
 			nethttp.StatusBadRequest,
