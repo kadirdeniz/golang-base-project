@@ -48,6 +48,12 @@ func (bindRouter) Register(router fiber.Router) {
 	})
 }
 
+type routerFunc func(router fiber.Router)
+
+func (f routerFunc) Register(router fiber.Router) {
+	f(router)
+}
+
 var _ = Describe("Server", func() {
 	var logger *httpmocks.Logger
 
@@ -102,6 +108,54 @@ var _ = Describe("Server", func() {
 		Expect(resp).To(HaveHTTPStatus(nethttp.StatusNotFound))
 		Expect(resp).To(HaveHTTPHeaderWithValue(fiber.HeaderContentType, "application/problem+json"))
 		Expect(resp).To(HaveHTTPBody(MatchJSON(`{"type":"about:blank","title":"Not Found","status":404,"requestId":"` + resp.Header.Get(fiber.HeaderXRequestID) + `"}`)))
+	})
+
+	Describe("middleware", func() {
+		cfg := configs.Config{API: configs.API{RequestTimeout: 5 * time.Second}}
+
+		It("gives every request a deadline within the request timeout", func(ctx SpecContext) {
+			var (
+				deadline time.Time
+				ok       bool
+				now      time.Time
+			)
+
+			resp := get(ctx, cfg, pinger{}, "/api/v1/deadline", routerFunc(func(router fiber.Router) {
+				router.Get("/deadline", func(c fiber.Ctx) error {
+					now = time.Now()
+					deadline, ok = c.Context().Deadline()
+					return c.SendStatus(fiber.StatusNoContent)
+				})
+			}))
+
+			Expect(resp).To(HaveHTTPStatus(nethttp.StatusNoContent))
+			Expect(ok).To(BeTrue())
+			Expect(deadline).To(BeTemporally(">", now))
+			Expect(deadline).To(BeTemporally("<=", now.Add(5*time.Second)))
+		})
+
+		It("adds the security headers", func(ctx SpecContext) {
+			resp := get(ctx, cfg, pinger{}, "/api/v1/ping", pingRouter{})
+
+			Expect(resp).To(HaveHTTPHeaderWithValue(fiber.HeaderXFrameOptions, "DENY"))
+		})
+
+		It("answers a panic with 500 problem details and logs it once", func(ctx SpecContext) {
+			resp := get(ctx, cfg, pinger{}, "/api/v1/panic", routerFunc(func(router fiber.Router) {
+				router.Get("/panic", func(fiber.Ctx) error { panic("secret detail") })
+			}))
+
+			Expect(resp).To(HaveHTTPStatus(nethttp.StatusInternalServerError))
+			Expect(resp).To(HaveHTTPHeaderWithValue(fiber.HeaderContentType, "application/problem+json"))
+			Expect(resp).To(HaveHTTPBody(MatchJSON(`{"type":"/problems/internal-error","title":"Something went wrong.","status":500,"requestId":"` + resp.Header.Get(fiber.HeaderXRequestID) + `"}`)))
+			Expect(logger.ErrorCalls()).To(HaveExactElements(HaveField("Msg", "Panic recovered")))
+		})
+
+		It("logs every request once", func(ctx SpecContext) {
+			get(ctx, cfg, pinger{}, "/api/v1/ping", pingRouter{})
+
+			Expect(logger.InfoCalls()).To(HaveExactElements(HaveField("Msg", "Request handled")))
+		})
 	})
 
 	Describe("body limit", func() {
