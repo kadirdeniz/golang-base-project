@@ -1,0 +1,18 @@
+{
+    "components": {},
+    "info": {
+        "title": "Golang Base Project API",
+        "version": "1.0"
+    },
+    "externalDocs": {
+        "description": "",
+        "url": ""
+    },
+    "paths": {},
+    "openapi": "3.1.0",
+    "servers": [
+        {
+            "url": "/api/v1"
+        }
+    ]
+}

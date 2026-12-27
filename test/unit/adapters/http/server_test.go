@@ -1,0 +1,127 @@
+package http_test
+
+import (
+	"context"
+	"errors"
+	nethttp "net/http"
+	"net/http/httptest"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/kadirdeniz/golang-base-project/configs"
+	"github.com/kadirdeniz/golang-base-project/internal/adapters/http"
+	httpmocks "github.com/kadirdeniz/golang-base-project/test/mocks/adapters/http"
+)
+
+type pinger struct {
+	err error
+}
+
+func (p pinger) Ping(context.Context) error {
+	return p.err
+}
+
+type pingRouter struct{}
+
+func (pingRouter) Register(router fiber.Router) {
+	router.Get("/ping", func(c fiber.Ctx) error {
+		return c.SendString("pong")
+	})
+}
+
+func newLogger() *httpmocks.Logger {
+	return &httpmocks.Logger{
+		InfoFunc:  func(context.Context, string, ...any) {},
+		ErrorFunc: func(context.Context, string, ...any) {},
+	}
+}
+
+func get(ctx SpecContext, cfg configs.Config, db http.Pinger, path string, routers ...http.Router) *nethttp.Response {
+	GinkgoHelper()
+
+	req := httptest.NewRequestWithContext(ctx, nethttp.MethodGet, path, nil)
+	resp, err := http.NewServer(cfg, newLogger(), db, routers...).Test(req)
+	Expect(err).NotTo(HaveOccurred())
+	DeferCleanup(resp.Body.Close)
+
+	return resp
+}
+
+var _ = Describe("Server", func() {
+	It("is alive", func(ctx SpecContext) {
+		resp := get(ctx, configs.Config{}, pinger{}, "/livez")
+
+		Expect(resp).To(HaveHTTPStatus(nethttp.StatusOK))
+		Expect(resp).To(HaveHTTPBody("OK"))
+	})
+
+	It("is ready while the database answers", func(ctx SpecContext) {
+		resp := get(ctx, configs.Config{}, pinger{}, "/readyz")
+
+		Expect(resp).To(HaveHTTPStatus(nethttp.StatusOK))
+		Expect(resp).To(HaveHTTPBody("OK"))
+	})
+
+	It("is not ready while the database does not answer", func(ctx SpecContext) {
+		resp := get(ctx, configs.Config{}, pinger{err: errors.New("connection refused")}, "/readyz")
+
+		Expect(resp).To(HaveHTTPStatus(nethttp.StatusServiceUnavailable))
+	})
+
+	It("mounts every router under /api/v1", func(ctx SpecContext) {
+		resp := get(ctx, configs.Config{}, pinger{}, "/api/v1/ping", pingRouter{})
+
+		Expect(resp).To(HaveHTTPStatus(nethttp.StatusOK))
+		Expect(resp).To(HaveHTTPBody("pong"))
+	})
+
+	It("answers an unknown path with 404 problem details", func(ctx SpecContext) {
+		resp := get(ctx, configs.Config{}, pinger{}, "/api/v1/missing", pingRouter{})
+
+		Expect(resp).To(HaveHTTPStatus(nethttp.StatusNotFound))
+		Expect(resp).To(HaveHTTPHeaderWithValue(fiber.HeaderContentType, "application/problem+json"))
+		Expect(resp).To(HaveHTTPBody(MatchJSON(`{"type":"about:blank","title":"Not Found","status":404,"requestId":"` + resp.Header.Get(fiber.HeaderXRequestID) + `"}`)))
+	})
+
+	It("applies the timeouts and the body limit", func() {
+		cfg := configs.Config{API: configs.API{ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 2 * time.Minute}}
+
+		Expect(http.NewServer(cfg, newLogger(), pinger{}).Config()).To(SatisfyAll(
+			HaveField("ReadTimeout", 10*time.Second),
+			HaveField("WriteTimeout", 15*time.Second),
+			HaveField("IdleTimeout", 2*time.Minute),
+			HaveField("BodyLimit", 1<<20),
+		))
+	})
+
+	When("Swagger is enabled", func() {
+		cfg := configs.Config{API: configs.API{SwaggerEnabled: true}}
+
+		It("serves the UI", func(ctx SpecContext) {
+			resp := get(ctx, cfg, pinger{}, "/swagger")
+
+			Expect(resp).To(HaveHTTPStatus(nethttp.StatusOK))
+			Expect(resp).To(HaveHTTPHeaderWithValue(fiber.HeaderContentType, ContainSubstring("text/html")))
+		})
+
+		It("serves the OpenAPI document", func(ctx SpecContext) {
+			resp := get(ctx, cfg, pinger{}, "/swagger.json")
+
+			Expect(resp).To(HaveHTTPStatus(nethttp.StatusOK))
+			Expect(resp).To(HaveHTTPBody(ContainSubstring(`"openapi": "3.1.0"`)))
+		})
+	})
+
+	When("Swagger is disabled", func() {
+		DescribeTable("does not serve it",
+			func(ctx SpecContext, path string) {
+				Expect(get(ctx, configs.Config{}, pinger{}, path)).To(HaveHTTPStatus(nethttp.StatusNotFound))
+			},
+			Entry(nil, "/swagger"),
+			Entry(nil, "/swagger.json"),
+		)
+	})
+})

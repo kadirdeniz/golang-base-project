@@ -7,3 +7,12 @@ packages:
   github.com/kadirdeniz/golang-base-project/internal/core/ports:
     interfaces:
       TodoRepository:
+  github.com/kadirdeniz/golang-base-project/internal/adapters/http:
+    interfaces:
+      Logger:
+  github.com/kadirdeniz/golang-base-project/internal/adapters/http/middleware:
+    interfaces:
+      Logger:
+  github.com/kadirdeniz/golang-base-project/internal/adapters/http/problem:
+    interfaces:
+      Logger:
