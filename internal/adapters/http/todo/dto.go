@@ -3,7 +3,7 @@ package todo
 import "time"
 
 type CreateRequest struct {
-	Title string `json:"title" validate:"notblank,max=200"`
+	Title string `json:"title" validate:"required,notblank,nocontrol,max=200"`
 }
 
 type Response struct {

@@ -50,6 +50,9 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "required": [
+                    "title"
+                ],
                 "type": "object"
             },
             "todo.Response": {

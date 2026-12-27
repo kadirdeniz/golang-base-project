@@ -4,6 +4,7 @@ import (
 	"errors"
 	"reflect"
 	"strings"
+	"unicode"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/go-playground/validator/v10/non-standard/validators"
@@ -43,6 +44,9 @@ func New() *Validator {
 	if err := validate.RegisterValidation("notblank", validators.NotBlank); err != nil {
 		panic(err)
 	}
+	if err := validate.RegisterValidation("nocontrol", noControl); err != nil {
+		panic(err)
+	}
 
 	return &Validator{validate: validate}
 }
@@ -64,6 +68,10 @@ func (v *Validator) Validate(out any) error {
 	}
 
 	return fieldErrors
+}
+
+func noControl(fl validator.FieldLevel) bool {
+	return !strings.ContainsFunc(fl.Field().String(), unicode.IsControl)
 }
 
 func jsonName(field reflect.StructField) string {
