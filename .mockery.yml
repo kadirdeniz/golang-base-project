@@ -16,3 +16,6 @@ packages:
   github.com/kadirdeniz/golang-base-project/internal/adapters/http/problem:
     interfaces:
       Logger:
+  github.com/kadirdeniz/golang-base-project/internal/adapters/http/todo:
+    interfaces:
+      Service:

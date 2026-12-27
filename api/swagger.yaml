@@ -1,4 +1,47 @@
-components: {}
+components:
+  schemas:
+    problem.Details:
+      properties:
+        errors:
+          items:
+            $ref: '#/components/schemas/problem.FieldError'
+          type: array
+          uniqueItems: false
+        requestId:
+          type: string
+        status:
+          type: integer
+        title:
+          type: string
+        type:
+          type: string
+      type: object
+    problem.FieldError:
+      properties:
+        code:
+          type: string
+        pointer:
+          type: string
+      type: object
+    todo.CreateRequest:
+      properties:
+        title:
+          maxLength: 200
+          type: string
+      type: object
+    todo.TodoResponse:
+      properties:
+        completed:
+          type: boolean
+        createdAt:
+          type: string
+        id:
+          type: string
+        title:
+          type: string
+        updatedAt:
+          type: string
+      type: object
 externalDocs:
   description: ""
   url: ""
@@ -6,6 +49,62 @@ info:
   title: Golang Base Project API
   version: "1.0"
 openapi: 3.1.0
-paths: {}
+paths:
+  /todos:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/todo.CreateRequest'
+              description: The todo's title
+              summary: body
+        description: The todo's title
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/todo.TodoResponse'
+          description: Created
+          headers:
+            Location:
+              description: The new todo's URL
+              schema:
+                type: string
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/problem.Details'
+          description: Bad Request
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/problem.Details'
+          description: Request Entity Too Large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/problem.Details'
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/problem.Details'
+          description: Internal Server Error
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/problem.Details'
+          description: Service Unavailable
+      summary: Create a todo
+      tags:
+      - todos
 servers:
 - url: /api/v1
