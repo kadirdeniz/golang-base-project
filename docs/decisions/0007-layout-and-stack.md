@@ -15,7 +15,8 @@ Status: accepted, 2026-12-27.
 - Code used three times or fewer is written inline rather than extracted.
 - Imports: standard library, third party, then this module.
 - Logs: sentence-case messages, camelCase keys.
-- The conventions come from the owner's earlier project (fitness-app) and will be written into `.claude/rules/` per layer. Until then the todo slice is the canonical example of every layer: `internal/core/entities/todo.go`, `internal/core/services/todo/`, `internal/adapters/database/todo/`, `internal/adapters/http/todo/`, `cmd/api/wire.go`, and the specs next to them.
+- The specs and plans under `docs/superpowers/` are historical records of how each slice was built. They may point at files of the owner's earlier project (fitness-app) or at temporary paths that a copied project does not have; those references are not instructions.
+- The binding conventions are these decision records and the code. Per-layer rules will be written into `.claude/rules/`. Until then the todo slice is the canonical example of every layer: `internal/core/entities/todo.go`, `internal/core/services/todo/`, `internal/adapters/database/todo/`, `internal/adapters/http/todo/`, `cmd/api/wire.go`, and the specs next to them.
 
 ## Why
 

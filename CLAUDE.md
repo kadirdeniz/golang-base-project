@@ -24,7 +24,7 @@ This repository is a reference project: a deliberately small todo app (Go API, P
 - Run: `make dev` (API under air), `make migrate`, `make migration name=<verb>_<table>`.
 - Generate: `make generate` (OpenAPI, Wire, mocks); never edit generated files.
 - Check: `make fmt`, `make lint`, `make test-unit`, `make test-integration`, `make test`, `make build`.
-- Done means `make fmt`, `make lint` and `make test` pass, `make generate` leaves `git status` clean, and every new decision is recorded (0001, 0017).
+- Done means `make fmt`, `make lint`, `make test` and `make build` pass, `make generate` leaves `git status` clean, govulncheck finds nothing, an API change is smoke-tested with `make dev`, and every new decision is recorded (0001, 0017).
 
 ## Decisions
 
@@ -48,4 +48,9 @@ This repository is a reference project: a deliberately small todo app (Go API, P
 
 ## Open topics
 
-Not decided yet, so not recorded: CI workflows and branch rulesets; lefthook, cocogitto and the depguard configuration; one install path for all tools; the mockery template; the future of Wire and swag v2; per-layer rules in `.claude/rules/`, skills and agents; the frontend.
+Not decided yet, so not recorded; ask the owner instead of guessing (0001):
+
+- The list API contract, decided in the design of the next slice: cursor or offset pagination, parameter names, default and maximum page size, the response envelope, total counts, ordering, cursor encoding and the invalid-cursor answer, errors for query parameters (400 or 422, and their codes), unknown query parameters, `null` or omitted fields, and the PATCH media type.
+- Deleting remote feature branches after a merge.
+
+Later steps: CI workflows and branch rulesets; lefthook, cocogitto and the depguard configuration; one install path for all tools; the mockery template; the future of Wire and swag v2; per-layer rules in `.claude/rules/`, skills and agents; the frontend.

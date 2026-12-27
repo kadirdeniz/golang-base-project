@@ -10,7 +10,7 @@ Status: accepted, 2026-12-27.
   - a final whole-branch review on the most capable model, then one fix wave and one scoped re-review.
 - The owner keeps every per-task review, even for small tasks; do not propose trimming them.
 - Implementers never spawn subagents or reviewers.
-- The controller records every ruling and deferred finding in a ledger under `.superpowers/sdd/` (gitignored) while the plan runs, copies them into the pull request description, and deletes the ledger at the end.
+- The controller records every ruling and deferred finding in a ledger under `.superpowers/sdd/` while the plan runs (the skill's script writes a `.gitignore` inside that directory, so it is never committed), copies them into the pull request description, and deletes the ledger at the end.
 - Model choice: mid-tier for mechanical tasks and most reviews, the most capable model for judgment-heavy tasks and the final review.
 
 ## Why

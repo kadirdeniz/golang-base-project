@@ -12,7 +12,7 @@ Status: accepted, 2026-12-27. The e2e part comes with the frontend.
   - specs are `Serial` and truncate the tables they use (`TRUNCATE ... CASCADE`) before each spec;
   - they never read `DB_*` from the environment and never touch a developer database.
 - `test/` holds `mocks/`, `postgres/` and, with the frontend, `e2e/` (a standalone Playwright project driving the web UI; each test creates its own user; retries only in CI, once, with a trace).
-- Commands: `make test-unit` (no tag, parallel), `make test-integration` (tag and label filter; finds Docker through the Docker CLI context), `make test`.
+- Commands: `make test-unit` (no tag, parallel), `make test-integration` (tag and label filter; finds Docker through the Docker CLI context), `make test`. One integration package outside make: `DOCKER_HOST=$(docker context inspect --format '{{.Endpoints.docker.Host}}') go tool ginkgo --tags integration <package path>`.
 - Every new behaviour gets a spec; a flaky spec is a bug. When CI exists: unit and integration on every pull request, e2e on pull requests to `dev`.
 
 ## Why
