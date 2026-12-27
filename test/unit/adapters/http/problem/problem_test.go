@@ -89,7 +89,7 @@ var _ = Describe("NewErrorHandler", func() {
 		Entry("a Fiber server error, which Recover logs",
 			fiber.ErrInternalServerError,
 			nethttp.StatusInternalServerError,
-			`{"type":"about:blank","title":"Internal Server Error","status":500,"requestId":"test-request-id"}`),
+			`{"type":"/problems/internal-error","title":"Something went wrong.","status":500,"requestId":"test-request-id"}`),
 	)
 
 	DescribeTable("answers with problem details and logs the error once",

@@ -104,6 +104,14 @@ func describe(err error) (Details, bool) {
 
 	var fiberErr *fiber.Error
 	if errors.As(err, &fiberErr) {
+		if fiberErr.Code == fiber.StatusInternalServerError {
+			return Details{
+				Type:   "/problems/internal-error",
+				Title:  "Something went wrong.",
+				Status: fiber.StatusInternalServerError,
+			}, false
+		}
+
 		return Details{
 			Type:   "about:blank",
 			Title:  utils.StatusMessage(fiberErr.Code),
