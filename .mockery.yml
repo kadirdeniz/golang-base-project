@@ -1,0 +1,9 @@
+template: matryer
+dir: 'test/mocks/{{ .InterfaceDirRelative | trimPrefix "internal/" }}'
+filename: mocks.go
+pkgname: '{{ .SrcPackageName }}mocks'
+structname: '{{ .InterfaceName }}'
+packages:
+  github.com/kadirdeniz/golang-base-project/internal/core/ports:
+    interfaces:
+      TodoRepository:
