@@ -1,6 +1,7 @@
 package configs
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/caarlos0/env/v11"
@@ -39,5 +40,17 @@ type Log struct {
 }
 
 func Load() (Config, error) {
-	return env.ParseAs[Config]()
+	cfg, err := env.ParseAs[Config]()
+	if err != nil {
+		return Config{}, err
+	}
+
+	if cfg.API.RequestTimeout <= 0 {
+		return Config{}, fmt.Errorf("invalid API_REQUEST_TIMEOUT %s: must be positive", cfg.API.RequestTimeout)
+	}
+	if cfg.DB.StatementTimeout < time.Millisecond {
+		return Config{}, fmt.Errorf("invalid DB_STATEMENT_TIMEOUT %s: must be at least 1ms", cfg.DB.StatementTimeout)
+	}
+
+	return cfg, nil
 }

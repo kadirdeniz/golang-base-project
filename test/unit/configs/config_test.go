@@ -132,6 +132,25 @@ var _ = Describe("Load", func() {
 		Entry(nil, "DB_STATEMENT_TIMEOUT"),
 	)
 
+	DescribeTable("names a timeout that cannot be applied",
+		func(key, value string) {
+			GinkgoT().Setenv(key, value)
+
+			_, err := configs.Load()
+			Expect(err).To(MatchError(ContainSubstring(key)))
+		},
+		Entry(nil, "API_REQUEST_TIMEOUT", "0s"),
+		Entry(nil, "API_REQUEST_TIMEOUT", "-1s"),
+		Entry(nil, "DB_STATEMENT_TIMEOUT", "0s"),
+		Entry(nil, "DB_STATEMENT_TIMEOUT", "999us"),
+	)
+
+	It("accepts a statement timeout of 1ms", func() {
+		GinkgoT().Setenv("DB_STATEMENT_TIMEOUT", "1ms")
+
+		Expect(configs.Load()).To(HaveField("DB.StatementTimeout", time.Millisecond))
+	})
+
 	It("rejects a connection limit that is not a number", func() {
 		GinkgoT().Setenv("DB_MAX_CONNS", "many")
 
