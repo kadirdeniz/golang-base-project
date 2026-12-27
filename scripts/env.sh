@@ -54,7 +54,9 @@ slot_busy() {
 }
 
 project_exists() {
-	[ -n "$(docker ps -aq --filter "label=com.docker.compose.project=$1")" ]
+	local ids
+	ids="$(docker ps -aq --filter "label=com.docker.compose.project=$1")" || exit 1
+	[ -n "$ids" ]
 }
 
 lock() {
