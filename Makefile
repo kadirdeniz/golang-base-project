@@ -53,6 +53,7 @@ test: test-unit test-integration ## Run the unit and the integration tests
 test-unit: ## Run the unit tests
 	$(GINKGO) -p ./...
 
+test-integration: export DOCKER_HOST ?= $(shell docker context inspect --format '{{.Endpoints.docker.Host}}')
 test-integration: ## Run the integration tests in throwaway PostgreSQL containers
 	$(GINKGO) --tags integration --label-filter integration ./...
 

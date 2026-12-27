@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 	"github.com/testcontainers/testcontainers-go"
+	tclog "github.com/testcontainers/testcontainers-go/log"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 
 	"github.com/kadirdeniz/golang-base-project/configs"
@@ -23,6 +24,8 @@ const (
 )
 
 func Start(ctx context.Context) (configs.DB, func(), error) {
+	tclog.SetDefault(tclog.NewNoopLogger())
+
 	container, err := tcpostgres.Run(ctx, image,
 		tcpostgres.WithDatabase(name),
 		tcpostgres.WithUsername(user),
