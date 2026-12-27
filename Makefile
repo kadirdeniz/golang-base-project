@@ -51,7 +51,7 @@ fmt: $(GOLANGCI_LINT) ## Format the code
 test: test-unit test-integration ## Run the unit and the integration tests
 
 test-unit: ## Run the unit tests
-	$(GINKGO) -p ./test/unit
+	$(GINKGO) -p --skip-package=test/integration ./...
 
 test-integration: export DB_NAME := $(DB_NAME)_test
 test-integration: ## Run the integration tests against the test database
