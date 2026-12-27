@@ -1,0 +1,19 @@
+# 0017. Toolchain and generated code
+
+Status: accepted, 2026-12-27.
+
+## Decision
+
+- Go 1.27.5; patch releases are taken when govulncheck reports standard-library vulnerabilities. pgx is v5.14.1 or later. A dependency is added at its latest release.
+- Tools: wire, swag, goose, ginkgo and air through the go.mod `tool` directive (`go tool <name>`); golangci-lint v2.15.0 and mockery v3.9.1 as pinned binaries under `bin/`, installed by the Makefile.
+- Generated files are committed: `api/` (swag), `cmd/api/wire_gen.go` (Wire), `test/mocks/` (mockery). Never edit them; run `make generate`, which must leave no diff.
+- Before calling work done: `make fmt`, `make lint` (Wire diff and golangci-lint, integration files included), `make test`, and `make generate` with a clean `git status`.
+
+## Why
+
+Pinned versions and committed generated code make a fresh clone build the same way, and let review see generated changes.
+
+## Where it lives
+
+- `go.mod`, `Makefile`, `.golangci.yml`.
+- Open: one install path for all tools (research recommends `go tool` for mockery, govulncheck and lefthook, and a binary only for golangci-lint); Wire is archived upstream and swag v2 is still a release candidate, both kept for now.

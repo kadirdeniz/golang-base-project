@@ -1,5 +1,15 @@
 # CLAUDE.md
 
+This repository is a reference project: a deliberately small todo app (Go API, PostgreSQL, a Next.js web app later) whose real deliverable is its structure, its tools and this Claude Code setup. New projects copy it. A session with no context must be able to reproduce its results, so every settled decision has a record in `docs/decisions/`, listed below. Read the records that touch your task before planning it. A summary here and a record can disagree only by mistake: the record wins, and the summary is fixed.
+
+## Workflow
+
+- Three approvals: the requirements, then the design and the plan, then the pull request. Between the second and the third, work autonomously and list every call you made in the pull request description (0002).
+- Gitflow: `feature/<name>` from `dev`, squash-merged into `dev`; `release/<x.y.z>` and `hotfix/<x.y.z>` merged into `main` with a merge commit and tagged `v<x.y.z>`, then `main` back-merged into `dev`. Never commit to `main` or `dev` directly. Conventional Commits (0003).
+- Record every settled decision in `docs/decisions/` in the same branch as the work, and add its line below (0001).
+- Specs go in `docs/superpowers/specs/`, plans in `docs/superpowers/plans/`. Plans are executed with a review after every task (0005).
+- The owner converses in Turkish; everything written into the repository is English.
+
 ## Worktrees
 
 - Feature work happens in a git worktree at `.claude/worktrees/<name>` on `feature/<name>`, branched from `dev`. This is the worktree directory for superpowers' `using-git-worktrees` and `finishing-a-development-branch`.
@@ -7,3 +17,35 @@
 - A worktree lives as long as its pull request. Once the pull request is merged, and at the latest before a new feature starts, clean up every worktree whose pull request is merged: run `.claude/worktrees/<name>/scripts/env.sh down`, remove the worktree, then delete its local branch. After removing worktrees, run `scripts/env.sh prune` from the main checkout.
 - Check merges with `gh pr list --state merged --head <branch>`. Squash merges never appear in `git branch --merged`, so the local branch is deleted with `git branch -D`.
 - Never remove a worktree that has uncommitted files (`git -C <worktree> status --porcelain` prints anything). List the files and ask first.
+
+## Commands
+
+- Environment: `make env-up`, `make urls`, `make env-down`; `scripts/env.sh ls` and `scripts/env.sh prune` (0015).
+- Run: `make dev` (API under air), `make migrate`, `make migration name=<verb>_<table>`.
+- Generate: `make generate` (OpenAPI, Wire, mocks); never edit generated files.
+- Check: `make fmt`, `make lint`, `make test-unit`, `make test-integration`, `make test`, `make build`.
+- Done means `make fmt`, `make lint` and `make test` pass, `make generate` leaves `git status` clean, and every new decision is recorded (0001, 0017).
+
+## Decisions
+
+- [0001](docs/decisions/0001-purpose-and-yardstick.md) Purpose and yardstick: reference project; a zero-context session must reproduce results; record decisions when they are settled.
+- [0002](docs/decisions/0002-approval-gates.md) Approval gates: requirements, design and plan, pull request; autonomous in between; calls listed in the pull request.
+- [0003](docs/decisions/0003-gitflow.md) Gitflow: branches, squash vs merge commits, tags, back-merge `main` into `dev`, Conventional Commits.
+- [0004](docs/decisions/0004-worktree-lifecycle.md) Worktree lifecycle: one per feature, own environment, cleanup after merge.
+- [0005](docs/decisions/0005-execution-and-review.md) Execution and review: subagent-driven, a review after every task, a final whole-branch review.
+- [0006](docs/decisions/0006-enforcement.md) Enforcement: git hooks and CI, `--no-verify` denied, depguard blocks only alternatives to the fixed stack (not built yet).
+- [0007](docs/decisions/0007-layout-and-stack.md) Layout and stack: project-layout with a hexagonal core, the fixed tools, no comments, the todo slice as the canonical example.
+- [0008](docs/decisions/0008-use-case-per-file.md) One file per use case in a core service.
+- [0009](docs/decisions/0009-error-contract-and-logging.md) Error contract and logging: problem+json with `requestId` everywhere, problem types, errors logged once.
+- [0010](docs/decisions/0010-request-bodies.md) Request bodies and responses: JSON only, json/v2, unknown members rejected, 1 MiB, 201 with `Location`.
+- [0011](docs/decisions/0011-deadlines.md) Deadlines: request timeout middleware, `statement_timeout`, 503 on timeout.
+- [0012](docs/decisions/0012-data-conventions.md) Data conventions: value entities, UUID v7, UTC, `INSERT ... RETURNING`, goose migrations.
+- [0013](docs/decisions/0013-application-scope.md) Application scope: todos with simple auth and email verification, built in slices; frontend later.
+- [0014](docs/decisions/0014-docker-production-only.md) Docker builds only the two-stage, distroless production image; migrations never at startup.
+- [0015](docs/decisions/0015-development-environment.md) Development environment: host development, dependencies-only compose, per-worktree environments through `env.sh`.
+- [0016](docs/decisions/0016-tests.md) Tests: next to the code, mocks in `test/mocks`, integration tag and testcontainers, e2e through the web later.
+- [0017](docs/decisions/0017-toolchain-and-generated-code.md) Toolchain and generated code: Go 1.27.5, tool install paths, generated files committed.
+
+## Open topics
+
+Not decided yet, so not recorded: CI workflows and branch rulesets; lefthook, cocogitto and the depguard configuration; one install path for all tools; the mockery template; the future of Wire and swag v2; per-layer rules in `.claude/rules/`, skills and agents; the frontend.
