@@ -1,3 +1,5 @@
+//go:build integration
+
 package todo_test
 
 import (
@@ -7,24 +9,24 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	"github.com/kadirdeniz/golang-base-project/configs"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/database"
+	"github.com/kadirdeniz/golang-base-project/test/postgres"
 )
 
 var pool *pgxpool.Pool
 
 func TestTodo(t *testing.T) {
 	RegisterFailHandler(Fail)
-	RunSpecs(t, "Database Todo Suite")
+	RunSpecs(t, "Database Todo Suite", Label("integration"))
 }
 
 var _ = BeforeSuite(func(ctx SpecContext) {
-	cfg, err := configs.Load()
+	cfg, stop, err := postgres.Start(ctx)
 	Expect(err).NotTo(HaveOccurred())
-	Expect(cfg.DB.Name).To(HaveSuffix("_test"), "integration specs run only against a *_test database")
+	DeferCleanup(stop)
 
 	var closePool func()
-	pool, closePool, err = database.NewPool(ctx, cfg.DB)
+	pool, closePool, err = database.NewPool(ctx, cfg)
 	Expect(err).NotTo(HaveOccurred())
 	DeferCleanup(closePool)
 

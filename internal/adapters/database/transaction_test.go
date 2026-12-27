@@ -1,4 +1,6 @@
-package transaction_test
+//go:build integration
+
+package database_test
 
 import (
 	"context"

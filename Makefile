@@ -1,8 +1,4 @@
-include .env.development
--include .env
-export
-
-.PHONY: help db-up db-down migrate migration run generate lint fmt test test-unit test-integration
+.PHONY: help build env-up env-down urls dev migrate migration generate lint fmt test test-unit test-integration
 
 GOLANGCI_LINT_VERSION = v2.15.0
 GOLANGCI_LINT = bin/golangci-lint-$(GOLANGCI_LINT_VERSION)/golangci-lint
@@ -11,35 +7,41 @@ MOCKERY_VERSION = v3.9.1
 MOCKERY = bin/mockery-$(MOCKERY_VERSION)/mockery
 MOCKERY_ARCHIVE = mockery_$(MOCKERY_VERSION:v%=%)_$(shell uname -s)_$(subst aarch64,arm64,$(shell uname -m)).tar.gz
 
-COMPOSE = docker compose --env-file .env.development -f deployments/docker-compose.yaml
+IMAGE = $(shell awk '$$1 == "module" { n = split($$2, part, "/"); print part[n]; exit }' go.mod)-api
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+
 MIGRATIONS_DIR = internal/adapters/database/migrations
-DSN = postgres://$(DB_USER):$(DB_PASSWORD)@$(DB_HOST):$(DB_PORT)
-DSN_QUERY = sslmode=$(DB_SSL_MODE)
+DSN = postgres://$$DB_USER:$$DB_PASSWORD@$$DB_HOST:$$DB_PORT/$$DB_NAME?sslmode=$$DB_SSL_MODE
 GINKGO = go tool ginkgo -r --randomize-all --race --fail-on-pending --keep-going
 
 help: ## Show the targets and what they do
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-db-up: ## Start PostgreSQL and wait until it is healthy
-	$(COMPOSE) up -d --wait
+env-up: ## Start this checkout's environment and print its URLs
+	scripts/env.sh up
 
-db-down: ## Stop PostgreSQL
-	$(COMPOSE) down
+env-down: ## Stop this checkout's environment and remove its data
+	scripts/env.sh down
 
-migrate: ## Apply the migrations to the development and test databases
-	go tool goose -dir $(MIGRATIONS_DIR) postgres "$(DSN)/$(DB_NAME)?$(DSN_QUERY)" up
-	go tool goose -dir $(MIGRATIONS_DIR) postgres "$(DSN)/$(DB_NAME)_test?$(DSN_QUERY)" up
+urls: ## Print this checkout's URLs
+	scripts/env.sh urls
+
+dev: ## Run the API with hot reload, starting the environment if needed
+	scripts/env.sh run go tool air
+
+migrate: ## Apply the migrations, starting the environment if needed
+	scripts/env.sh run sh -c 'go tool goose -dir $(MIGRATIONS_DIR) postgres "$(DSN)" up'
 
 migration: ## Create a migration, for example make migration name=create_todos
 	go tool goose -dir $(MIGRATIONS_DIR) create $(name) sql
-
-run: ## Run the API
-	go run ./cmd/api
 
 generate: $(MOCKERY) ## Generate the OpenAPI spec, the Wire code and the mocks
 	go tool swag init --v3.1 -d internal/adapters/http -g server.go -o api
 	go tool wire gen ./cmd/...
 	$(MOCKERY)
+
+build: ## Build the production image
+	docker build -f build/package/api/Dockerfile --build-arg VERSION=$(VERSION) -t $(IMAGE):$(VERSION) .
 
 lint: $(GOLANGCI_LINT) ## Check Wire and run the linters
 	go tool wire diff ./cmd/...
@@ -51,11 +53,11 @@ fmt: $(GOLANGCI_LINT) ## Format the code
 test: test-unit test-integration ## Run the unit and the integration tests
 
 test-unit: ## Run the unit tests
-	$(GINKGO) -p ./test/unit
+	$(GINKGO) -p ./...
 
-test-integration: export DB_NAME := $(DB_NAME)_test
-test-integration: ## Run the integration tests against the test database
-	$(GINKGO) ./test/integration
+test-integration: export DOCKER_HOST ?= $(shell docker context inspect --format '{{.Endpoints.docker.Host}}')
+test-integration: ## Run the integration tests in throwaway PostgreSQL containers
+	$(GINKGO) --tags integration --label-filter integration ./...
 
 $(GOLANGCI_LINT):
 	curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b $(@D) $(GOLANGCI_LINT_VERSION)
