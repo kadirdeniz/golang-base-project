@@ -19,6 +19,9 @@
 - Imports: standard library, third party, then `github.com/kadirdeniz/golang-base-project/...`. In an adapter named like a core service, alias the core package `coretodo`; in `cmd/api/wire.go` alias adapters `tododb` and `httptodo`.
 - Logs: sentence-case messages, camelCase keys (`requestId`).
 - Errors are logged once. The problem mapper logs one `Error` line for every 5xx it writes; the request log logs every request at `Info` without the error text; services and repositories never log.
+- Every error answer is `application/problem+json` and carries `requestId`, the value of the `X-Request-ID` response header.
+- Unknown request body members are rejected with 422 and the code `unknown`. Handlers bind with `c.Bind().WithoutAutoHandling().Body(&req)`, so the problem mapper sees every bind error. This replaces fitness-app's `WithAutoHandling`, which turns every decode error into a plain 400 and loses which member failed.
+- The request body limit is 1 MiB.
 - Databases `app` (development) and `app_test` (integration tests) with user and password `app`.
 - pgx at v5.14.1 or later. All other dependencies at their latest release when added.
 - golangci-lint `v2.15.0` and mockery `v3.9.1` as pinned binaries under `bin/` (the Makefile installs them, as in fitness-app). wire, swag, goose and ginkgo through the go.mod `tool` directive.
@@ -26,9 +29,9 @@
 
 ## Review Focus
 
-1. A client sends `id`, `createdAt` or `completed` in the create body: they are ignored, the server generates the id and the todo is open (Task 7).
+1. A client sends a member the request does not define, such as `id` or `completed`: the request is rejected with 422, the code `unknown` and a pointer to that member, and never reaches the service (Task 7).
 2. A title of 200 Turkish characters (`ğ` × 200) is accepted, because the limit counts characters, not bytes; 201 characters are rejected (Task 7).
-3. A body larger than Fiber's body limit is answered with 413 and never reaches the service (Task 7).
+3. A body over the 1 MiB limit is answered with 413 and never reaches the service. A 2 MiB body pins that the limit is below Fiber's 4 MiB default (Task 7).
 4. A body that is not `application/json` is rejected with a 4xx and never reaches the service (Task 7).
 5. A query that outlives the request deadline returns an error matching `context.DeadlineExceeded` from pgx, so the mapper answers 503 instead of 500 (Task 5 pins the pgx side, Task 7 the HTTP side).
 
@@ -423,22 +426,25 @@ git commit -m "feat(api): store todos in PostgreSQL"
 - Consumes: `configs.Config`.
 - Produces:
   - `validation.New() *Validator` with `Validate(out any) error` returning `validation.Errors` (`[]FieldError{Path []string; Code string}`). Codes: `required` and `notblank` → `required`, `max` → `too_long`, anything else → `invalid`. Only the `notblank` custom validation is registered.
-  - `problem.Details{Type, Title string; Status int; Errors []FieldError}`, `problem.FieldError{Pointer, Code string}`, `problem.Logger{Error(ctx, msg, args...)}`, `problem.NewErrorHandler(logger Logger) fiber.ErrorHandler`.
+  - `problem.Details{Type, Title string; Status int; RequestID string; Errors []FieldError}` with the JSON names `type`, `title`, `status`, `requestId`, `errors` (`omitempty` only on `errors`), `problem.FieldError{Pointer, Code string}`, `problem.Logger{Error(ctx, msg, args...)}`, `problem.NewErrorHandler(logger Logger) fiber.ErrorHandler`.
   - `middleware.Logger{Info; Error}`, `middleware.Recover(logger Logger) fiber.Handler`, `middleware.RequestLog(logger Logger) fiber.Handler`, `middleware.SecurityHeaders() fiber.Handler`, `middleware.RequestTimeout(timeout time.Duration) fiber.Handler`.
   - `http.Router{Register(router fiber.Router)}`, `http.Pinger{Ping(ctx) error}`, `http.Logger{Info; Error}`, `http.NewServer(cfg configs.Config, logger Logger, db Pinger, routers ...Router) *fiber.App`.
   - Mocks: `httpmocks.Logger`, `middlewaremocks.Logger`, `problemmocks.Logger`.
 
 - [ ] **Step 1: Write the failing problem mapper specs**
 
-Each spec calls the handler through a tiny Fiber app whose route returns the error under test:
-- `validation.Errors{{Path: []string{"title"}, Code: "too_long"}}` → 422, `Content-Type: application/problem+json`, body `{"type":"/problems/validation-error","title":"Your request is not valid.","status":422,"errors":[{"pointer":"#/title","code":"too_long"}]}`; a path segment with `/` or `~` is escaped (`#/a~1b`, `#/a~0b`).
-- `fmt.Errorf("query: %w", context.DeadlineExceeded)` → 503 with `{"type":"/problems/request-timeout","title":"The request took too long.","status":503}`, and `logger.ErrorCalls()` has exactly one call whose args contain `"requestId"`.
-- `errors.New("secret detail")` → 500, the body does not contain `secret detail`, one `Error` call.
-- `fiber.ErrBadRequest` → 400 and no `Error` call.
+Each spec calls the handler through a tiny Fiber app with `requestid.New()`, whose route returns the error under test. Requests carry `X-Request-ID: test-request-id`, so every body below has `"requestId":"test-request-id"` after `status`, and every answer has `Content-Type: application/problem+json`:
+- `validation.Errors{{Path: []string{"title"}, Code: "too_long"}}` → 422, `{"type":"/problems/validation-error","title":"Your request is not valid.","status":422,"requestId":"test-request-id","errors":[{"pointer":"#/title","code":"too_long"}]}`. A path segment with `/` or `~` is escaped (`#/a~1b`, `#/a~0b`).
+- `&fiber.BindError{Source: "body", Err: &json.SemanticError{JSONPointer: "/id", Err: json.ErrUnknownName}}` (`encoding/json/v2`) → 422, the validation-error body with `"errors":[{"pointer":"#/id","code":"unknown"}]`.
+- `&fiber.BindError{Source: "body", Err: errors.New("unexpected end of JSON input")}` → 400, `{"type":"/problems/malformed-body","title":"The request body is not valid JSON.","status":400,"requestId":"test-request-id"}`.
+- `fmt.Errorf("query: %w", context.DeadlineExceeded)` → 503, `{"type":"/problems/request-timeout","title":"The request took too long.","status":503,"requestId":"test-request-id"}`, and `logger.ErrorCalls()` has exactly one call whose args contain `"requestId"`.
+- `errors.New("secret detail")` → 500, `{"type":"/problems/internal-error","title":"Something went wrong.","status":500,"requestId":"test-request-id"}`, and one `Error` call.
+- `fiber.ErrNotFound` → 404, `{"type":"about:blank","title":"Not Found","status":404,"requestId":"test-request-id"}`.
+- No `Error` call for any 4xx above.
 
 - [ ] **Step 2: Run and see it fail, then implement `pkg/validation` and `problem`**
 
-Run: `go tool ginkgo ./test/unit/adapters/http/problem` → FAIL. Adapt fitness-app's files: `known` holds only the request-timeout entry; `NewErrorHandler` logs `"Request failed"` with `requestId`, `method`, `path` and `error` for every 5xx it writes from `known` or for an unknown error, and never for a `*fiber.Error`. Rerun → PASS.
+Run: `go tool ginkgo ./test/unit/adapters/http/problem` → FAIL. Adapt fitness-app's files. `known` holds only the request-timeout entry. The handler checks, in order: `validation.Errors`; `*fiber.BindError` whose error is a `*json.SemanticError` with `errors.Is(err, json.ErrUnknownName)` (pointer `"#" + string(JSONPointer)`), then any other `*fiber.BindError` as malformed-body; `known`; `*fiber.Error` as `about:blank` with `utils.StatusMessage(code)` as the title; anything else as internal-error. It sets `RequestID` from `requestid.FromContext(c)` on every body, and logs `"Request failed"` with `requestId`, `method`, `path` and `error` for every 5xx it writes from `known` or for an unknown error, never for a `*fiber.Error` (Recover already logs panics). Rerun → PASS.
 
 - [ ] **Step 3: Write the failing middleware specs**
 
@@ -460,7 +466,7 @@ Run: `go tool ginkgo ./test/unit/adapters/http/middleware` → FAIL. `recover.go
 
 - [ ] **Step 6: Run and see them fail, then implement `server.go` and generate the docs**
 
-`NewServer` sets the timeouts from `cfg.API`, `StructValidator: validation.New()`, `ErrorHandler: problem.NewErrorHandler(logger)`, then `Recover`, `requestid.New()`, `RequestLog`, `SecurityHeaders`, `RequestTimeout(cfg.API.RequestTimeout)`, the health checks, Swagger UI, and the `/api/v1` group. The swag general annotations are `@title Golang Base Project API`, `@version 1.0`, `@servers.url /api/v1`. Add the three `Logger` interfaces to `.mockery.yml`. Run: `go tool swag init --v3.1 -d internal/adapters/http -g server.go -o api && bin/mockery-v3.9.1/mockery && go tool ginkgo -r ./test/unit/adapters/http` → PASS.
+`NewServer` sets the timeouts from `cfg.API`, `BodyLimit: 1 << 20`, `JSONDecoder` as `json.Unmarshal(data, v, json.RejectUnknownMembers(true))` from `encoding/json/v2`, `StructValidator: validation.New()`, `ErrorHandler: problem.NewErrorHandler(logger)`, then `Recover`, `requestid.New()`, `RequestLog`, `SecurityHeaders`, `RequestTimeout(cfg.API.RequestTimeout)`, the health checks, Swagger UI, and the `/api/v1` group. The swag general annotations are `@title Golang Base Project API`, `@version 1.0`, `@servers.url /api/v1`. Add the three `Logger` interfaces to `.mockery.yml`. Run: `go tool swag init --v3.1 -d internal/adapters/http -g server.go -o api && bin/mockery-v3.9.1/mockery && go tool ginkgo -r ./test/unit/adapters/http` → PASS.
 
 - [ ] **Step 7: Commit**
 
@@ -488,7 +494,7 @@ git commit -m "feat(api): add the HTTP server, middleware and problem details"
 
 - [ ] **Step 1: Write the failing endpoint specs**
 
-`helpers_test.go` has `serve(req, service)` building `http.NewServer` with a no-op `httpmocks.Logger`, a succeeding pinger, and `httptodo.NewRouter(httptodo.NewHandler(service))`. `create_test.go`:
+`helpers_test.go` has `serve(req, service)` building `http.NewServer` with a no-op `httpmocks.Logger`, a succeeding pinger, and `httptodo.NewRouter(httptodo.NewHandler(service))`; `create(ctx, body, contentType)` sends `POST /api/v1/todos` with `X-Request-ID: test-request-id`. `create_test.go`:
 
 ```go
 It("creates the todo and answers 201 with it and its location", func(ctx SpecContext) {
@@ -500,10 +506,12 @@ It("creates the todo and answers 201 with it and its location", func(ctx SpecCon
 	Expect(service.CreateCalls()).To(HaveExactElements(HaveField("Input", coretodo.CreateInput{Title: "Buy milk"})))
 })
 
-It("ignores fields the client may not set", func(ctx SpecContext) {
-	create(ctx, `{"title":"Buy milk","id":"mine","completed":true,"createdAt":"2000-01-01T00:00:00Z"}`, fiber.MIMEApplicationJSON)
+It("rejects a member the request does not define", func(ctx SpecContext) {
+	resp := create(ctx, `{"title":"Buy milk","id":"mine"}`, fiber.MIMEApplicationJSON)
 
-	Expect(service.CreateCalls()).To(HaveExactElements(HaveField("Input", coretodo.CreateInput{Title: "Buy milk"})))
+	Expect(resp).To(HaveHTTPStatus(nethttp.StatusUnprocessableEntity))
+	Expect(resp).To(HaveHTTPBody(MatchJSON(`{"type":"/problems/validation-error","title":"Your request is not valid.","status":422,"requestId":"test-request-id","errors":[{"pointer":"#/id","code":"unknown"}]}`)))
+	Expect(service.CreateCalls()).To(BeEmpty())
 })
 
 It("accepts 200 characters counted as characters, not bytes", func(ctx SpecContext) {
@@ -516,7 +524,7 @@ DescribeTable("rejects an invalid title without calling the service",
 		resp := create(ctx, body, fiber.MIMEApplicationJSON)
 
 		Expect(resp).To(HaveHTTPStatus(nethttp.StatusUnprocessableEntity))
-		Expect(resp).To(HaveHTTPBody(MatchJSON(`{"type":"/problems/validation-error","title":"Your request is not valid.","status":422,"errors":[{"pointer":"#/title","code":"`+code+`"}]}`)))
+		Expect(resp).To(HaveHTTPBody(MatchJSON(`{"type":"/problems/validation-error","title":"Your request is not valid.","status":422,"requestId":"test-request-id","errors":[{"pointer":"#/title","code":"`+code+`"}]}`)))
 		Expect(service.CreateCalls()).To(BeEmpty())
 	},
 	Entry("missing", `{}`, "required"),
@@ -526,10 +534,10 @@ DescribeTable("rejects an invalid title without calling the service",
 ```
 
 Five more specs, each asserting the service is not called unless stated:
-- "answers 400 to malformed JSON": body `{"title":`, status 400.
-- "rejects a body that is not JSON": `text/plain` body `Buy milk`, status at least 400 and below 500.
-- "answers 413 to a body over the limit": a 5 MiB JSON body, status 413.
-- "hides an unexpected error behind 500": the service returns `errors.New("secret detail")`; status 500 and the body does not contain `secret detail`.
+- "answers 400 to malformed JSON": body `{"title":`, status 400 with the malformed-body problem from Task 6.
+- "rejects a body that is not JSON": `text/plain` body `Buy milk`, status at least 400 and below 500, `Content-Type: application/problem+json`.
+- "answers 413 to a body over the limit": a 2 MiB JSON body, status 413.
+- "hides an unexpected error behind 500": the service returns `errors.New("secret detail")`; status 500 with the internal-error problem, and the body does not contain `secret detail`.
 - "answers 503 when the request deadline passed": the service returns `fmt.Errorf("insert todo: %w", context.DeadlineExceeded)`; status 503 with the request-timeout problem body from Task 6.
 
 `stored` is `entities.Todo{ID: "01940000-0000-7000-8000-000000000000", Title: "Buy milk", CreatedAt: 2026-12-27 10:00 UTC, UpdatedAt: the same}`; the default `CreateFunc` returns it.
@@ -541,12 +549,12 @@ Expected: FAIL to compile, no package `httptodo`.
 
 - [ ] **Step 3: Implement the DTOs, handler and router; add the mock**
 
-The handler follows `http.md`: `c.Bind().WithAutoHandling().Body(&req)`, the service call with `coretodo.CreateInput{Title: req.Title}` and `c.Context()`, then `c.Location("/api/v1/todos/" + t.ID)` and `c.Status(fiber.StatusCreated).JSON(...)`. `Completed` is `t.Completed()`. Swag annotations: `@Summary Create a todo`, `@Tags todos`, `@Accept json`, `@Produce json`, `@Param body body CreateRequest true "The todo's title"`, `@Success 201 {object} TodoResponse`, `@Header 201 {string} Location "The new todo's URL"`, `@Failure 400 "Malformed JSON body"`, `@Failure 413 "Body too large"`, `@Failure 422 {object} problem.Details`, `@Failure 503 {object} problem.Details`, `@Router /todos [post]`. Add `internal/adapters/http/todo: Service` to `.mockery.yml`. Run: `bin/mockery-v3.9.1/mockery && go tool swag init --v3.1 -d internal/adapters/http -g server.go -o api`.
+The handler follows `http.md` except for binding: `c.Bind().WithoutAutoHandling().Body(&req)`, the service call with `coretodo.CreateInput{Title: req.Title}` and `c.Context()`, then `c.Location("/api/v1/todos/" + t.ID)` and `c.Status(fiber.StatusCreated).JSON(...)`. `Completed` is `t.Completed()`. Swag annotations: `@Summary Create a todo`, `@Tags todos`, `@Accept json`, `@Produce json`, `@Param body body CreateRequest true "The todo's title"`, `@Success 201 {object} TodoResponse`, `@Header 201 {string} Location "The new todo's URL"`, `@Failure 400 {object} problem.Details`, `@Failure 413 {object} problem.Details`, `@Failure 422 {object} problem.Details`, `@Failure 500 {object} problem.Details`, `@Failure 503 {object} problem.Details`, `@Router /todos [post]`. Add `internal/adapters/http/todo: Service` to `.mockery.yml`. Run: `bin/mockery-v3.9.1/mockery && go tool swag init --v3.1 -d internal/adapters/http -g server.go -o api`.
 
 - [ ] **Step 4: Run the suite**
 
 Run: `go tool ginkgo ./test/unit/adapters/http/todo`
-Expected: PASS. If the "not JSON" spec shows Fiber answering 5xx, map that case to 415 in the handler before binding and keep the spec's 4xx assertion.
+Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
