@@ -6,21 +6,21 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 
-	"github.com/kadirdeniz/golang-base-project/configs"
+	"github.com/kadirdeniz/golang-base-project/internal/config"
 )
 
 type Logger struct {
 	sugar *zap.SugaredLogger
 }
 
-func New(cfg configs.Log) (*Logger, func(), error) {
-	config := zap.NewProductionConfig()
-	config.Level = zap.NewAtomicLevelAt(cfg.Level)
-	config.Encoding = cfg.Format
-	config.EncoderConfig.EncodeTime = zapcore.ISO8601TimeEncoder
-	config.DisableStacktrace = true
+func New(cfg config.Log) (*Logger, func(), error) {
+	zapConfig := zap.NewProductionConfig()
+	zapConfig.Level = zap.NewAtomicLevelAt(cfg.Level)
+	zapConfig.Encoding = cfg.Format
+	zapConfig.EncoderConfig.EncodeTime = zapcore.ISO8601TimeEncoder
+	zapConfig.DisableStacktrace = true
 
-	logger, err := config.Build(zap.AddCallerSkip(1))
+	logger, err := zapConfig.Build(zap.AddCallerSkip(1))
 	if err != nil {
 		return nil, nil, err
 	}

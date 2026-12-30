@@ -11,9 +11,9 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	"github.com/kadirdeniz/golang-base-project/configs"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http"
 	httptodo "github.com/kadirdeniz/golang-base-project/internal/adapters/http/todo"
+	"github.com/kadirdeniz/golang-base-project/internal/config"
 	httpmocks "github.com/kadirdeniz/golang-base-project/test/mocks/adapters/http"
 )
 
@@ -31,7 +31,7 @@ func serve(req *nethttp.Request, service httptodo.Service) *nethttp.Response {
 		ErrorFunc: func(context.Context, string, ...any) {},
 	}
 	router := httptodo.NewRouter(httptodo.NewHandler(service))
-	cfg := configs.Config{API: configs.API{RequestTimeout: 5 * time.Second}}
+	cfg := config.API{RequestTimeout: 5 * time.Second}
 
 	resp, err := http.NewServer(cfg, logger, pinger{}, router).Test(req)
 	Expect(err).NotTo(HaveOccurred())

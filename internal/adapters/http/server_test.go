@@ -12,8 +12,8 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	"github.com/kadirdeniz/golang-base-project/configs"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http"
+	"github.com/kadirdeniz/golang-base-project/internal/config"
 	httpmocks "github.com/kadirdeniz/golang-base-project/test/mocks/adapters/http"
 )
 
@@ -64,7 +64,7 @@ var _ = Describe("Server", func() {
 		}
 	})
 
-	get := func(ctx SpecContext, cfg configs.Config, db http.Pinger, path string, routers ...http.Router) *nethttp.Response {
+	get := func(ctx SpecContext, cfg config.API, db http.Pinger, path string, routers ...http.Router) *nethttp.Response {
 		GinkgoHelper()
 
 		req := httptest.NewRequestWithContext(ctx, nethttp.MethodGet, path, nil)
@@ -76,34 +76,34 @@ var _ = Describe("Server", func() {
 	}
 
 	It("is alive", func(ctx SpecContext) {
-		resp := get(ctx, configs.Config{}, pinger{}, "/livez")
+		resp := get(ctx, config.API{}, pinger{}, "/livez")
 
 		Expect(resp).To(HaveHTTPStatus(nethttp.StatusOK))
 		Expect(resp).To(HaveHTTPBody("OK"))
 	})
 
 	It("is ready while the database answers", func(ctx SpecContext) {
-		resp := get(ctx, configs.Config{}, pinger{}, "/readyz")
+		resp := get(ctx, config.API{}, pinger{}, "/readyz")
 
 		Expect(resp).To(HaveHTTPStatus(nethttp.StatusOK))
 		Expect(resp).To(HaveHTTPBody("OK"))
 	})
 
 	It("is not ready while the database does not answer", func(ctx SpecContext) {
-		resp := get(ctx, configs.Config{}, pinger{err: errors.New("connection refused")}, "/readyz")
+		resp := get(ctx, config.API{}, pinger{err: errors.New("connection refused")}, "/readyz")
 
 		Expect(resp).To(HaveHTTPStatus(nethttp.StatusServiceUnavailable))
 	})
 
 	It("mounts every router under /api/v1", func(ctx SpecContext) {
-		resp := get(ctx, configs.Config{}, pinger{}, "/api/v1/ping", pingRouter{})
+		resp := get(ctx, config.API{}, pinger{}, "/api/v1/ping", pingRouter{})
 
 		Expect(resp).To(HaveHTTPStatus(nethttp.StatusOK))
 		Expect(resp).To(HaveHTTPBody("pong"))
 	})
 
 	It("answers an unknown path with 404 problem details", func(ctx SpecContext) {
-		resp := get(ctx, configs.Config{}, pinger{}, "/api/v1/missing", pingRouter{})
+		resp := get(ctx, config.API{}, pinger{}, "/api/v1/missing", pingRouter{})
 
 		Expect(resp).To(HaveHTTPStatus(nethttp.StatusNotFound))
 		Expect(resp).To(HaveHTTPHeaderWithValue(fiber.HeaderContentType, "application/problem+json"))
@@ -111,7 +111,7 @@ var _ = Describe("Server", func() {
 	})
 
 	Describe("middleware", func() {
-		cfg := configs.Config{API: configs.API{RequestTimeout: 5 * time.Second}}
+		cfg := config.API{RequestTimeout: 5 * time.Second}
 
 		It("gives every request a deadline within the request timeout", func(ctx SpecContext) {
 			var (
@@ -159,7 +159,7 @@ var _ = Describe("Server", func() {
 	})
 
 	It("encodes responses with encoding/json/v2, which writes an empty list as []", func(ctx SpecContext) {
-		resp := get(ctx, configs.Config{}, pinger{}, "/api/v1/list", routerFunc(func(router fiber.Router) {
+		resp := get(ctx, config.API{}, pinger{}, "/api/v1/list", routerFunc(func(router fiber.Router) {
 			router.Get("/list", func(c fiber.Ctx) error {
 				return c.JSON(struct {
 					Items []string `json:"items"`
@@ -178,7 +178,7 @@ var _ = Describe("Server", func() {
 			req.Header.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
 			req.Header.Set(fiber.HeaderXRequestID, "test-request-id")
 
-			resp, err := http.NewServer(configs.Config{}, logger, pinger{}, bindRouter{}).Test(req)
+			resp, err := http.NewServer(config.API{}, logger, pinger{}, bindRouter{}).Test(req)
 			Expect(err).NotTo(HaveOccurred())
 			DeferCleanup(resp.Body.Close)
 
@@ -201,7 +201,7 @@ var _ = Describe("Server", func() {
 	})
 
 	It("applies the timeouts and the body limit", func() {
-		cfg := configs.Config{API: configs.API{ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 2 * time.Minute}}
+		cfg := config.API{ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 2 * time.Minute}
 
 		Expect(http.NewServer(cfg, logger, pinger{}).Config()).To(SatisfyAll(
 			HaveField("ReadTimeout", 10*time.Second),
@@ -212,7 +212,7 @@ var _ = Describe("Server", func() {
 	})
 
 	When("Swagger is enabled", func() {
-		cfg := configs.Config{API: configs.API{SwaggerEnabled: true}}
+		cfg := config.API{SwaggerEnabled: true}
 
 		It("serves the UI", func(ctx SpecContext) {
 			resp := get(ctx, cfg, pinger{}, "/swagger")
@@ -232,7 +232,7 @@ var _ = Describe("Server", func() {
 	When("Swagger is disabled", func() {
 		DescribeTable("does not serve it",
 			func(ctx SpecContext, path string) {
-				Expect(get(ctx, configs.Config{}, pinger{}, path)).To(HaveHTTPStatus(nethttp.StatusNotFound))
+				Expect(get(ctx, config.API{}, pinger{}, path)).To(HaveHTTPStatus(nethttp.StatusNotFound))
 			},
 			Entry(nil, "/swagger"),
 			Entry(nil, "/swagger.json"),

@@ -9,18 +9,19 @@ package main
 import (
 	"context"
 	"github.com/gofiber/fiber/v3"
-	"github.com/kadirdeniz/golang-base-project/configs"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/database"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/database/todo"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http"
 	todo3 "github.com/kadirdeniz/golang-base-project/internal/adapters/http/todo"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/logger"
+	"github.com/kadirdeniz/golang-base-project/internal/config"
 	todo2 "github.com/kadirdeniz/golang-base-project/internal/core/services/todo"
 )
 
 // Injectors from wire.go:
 
-func initializeAPI(ctx context.Context, cfg configs.Config) (*application, func(), error) {
+func initializeAPI(ctx context.Context, cfg config.Config) (*application, func(), error) {
+	api := cfg.API
 	log := cfg.Log
 	loggerLogger, cleanup, err := logger.New(log)
 	if err != nil {
@@ -37,7 +38,7 @@ func initializeAPI(ctx context.Context, cfg configs.Config) (*application, func(
 	handler := todo3.NewHandler(service)
 	router := todo3.NewRouter(handler)
 	v := routers(router)
-	app := http.NewServer(cfg, loggerLogger, pool, v...)
+	app := http.NewServer(api, loggerLogger, pool, v...)
 	mainApplication := &application{
 		server: app,
 		logger: loggerLogger,

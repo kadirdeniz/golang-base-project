@@ -8,12 +8,12 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/kadirdeniz/golang-base-project/configs"
+	"github.com/kadirdeniz/golang-base-project/internal/config"
 )
 
 const idleInTransactionTimeoutMillis = "60000"
 
-func NewPool(ctx context.Context, cfg configs.DB) (*pgxpool.Pool, func(), error) {
+func NewPool(ctx context.Context, cfg config.DB) (*pgxpool.Pool, func(), error) {
 	connURL := url.URL{
 		Scheme:   "postgres",
 		User:     url.UserPassword(cfg.User, cfg.Password),
