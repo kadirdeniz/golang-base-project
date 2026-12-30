@@ -236,3 +236,75 @@ func (_c *Service_Get_Call) RunAndReturn(run func(ctx context.Context, id string
 	_c.Call.Return(run)
 	return _c
 }
+
+// Update provides a mock function for the type Service
+func (_mock *Service) Update(ctx context.Context, id string, input todo.UpdateInput) (entities.Todo, error) {
+	ret := _mock.Called(ctx, id, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Update")
+	}
+
+	var r0 entities.Todo
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, todo.UpdateInput) (entities.Todo, error)); ok {
+		return returnFunc(ctx, id, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, todo.UpdateInput) entities.Todo); ok {
+		r0 = returnFunc(ctx, id, input)
+	} else {
+		r0 = ret.Get(0).(entities.Todo)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, todo.UpdateInput) error); ok {
+		r1 = returnFunc(ctx, id, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// Service_Update_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Update'
+type Service_Update_Call struct {
+	*mock.Call
+}
+
+// Update is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id string
+//   - input todo.UpdateInput
+func (_e *Service_Expecter) Update(ctx any, id any, input any) *Service_Update_Call {
+	return &Service_Update_Call{Call: _e.mock.On("Update", ctx, id, input)}
+}
+
+func (_c *Service_Update_Call) Run(run func(ctx context.Context, id string, input todo.UpdateInput)) *Service_Update_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 todo.UpdateInput
+		if args[2] != nil {
+			arg2 = args[2].(todo.UpdateInput)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *Service_Update_Call) Return(todo1 entities.Todo, err error) *Service_Update_Call {
+	_c.Call.Return(todo1, err)
+	return _c
+}
+
+func (_c *Service_Update_Call) RunAndReturn(run func(ctx context.Context, id string, input todo.UpdateInput) (entities.Todo, error)) *Service_Update_Call {
+	_c.Call.Return(run)
+	return _c
+}

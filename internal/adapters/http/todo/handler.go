@@ -13,6 +13,7 @@ import (
 type Service interface {
 	Create(ctx context.Context, input coretodo.CreateInput) (entities.Todo, error)
 	Get(ctx context.Context, id string) (entities.Todo, error)
+	Update(ctx context.Context, id string, input coretodo.UpdateInput) (entities.Todo, error)
 	Delete(ctx context.Context, id string) error
 }
 
@@ -76,6 +77,47 @@ func (h *Handler) Get(c fiber.Ctx) error {
 	}
 
 	t, err := h.service.Get(c.Context(), id)
+	if err != nil {
+		return err
+	}
+
+	return c.JSON(toResponse(t))
+}
+
+// @Summary  Update a todo
+// @Tags     todos
+// @Accept   json
+// @Accept   application/merge-patch+json
+// @Produce  json
+// @Param    todoId path     string        true "The todo's id" format(uuid)
+// @Param    body   body     UpdateRequest true "The members to change; an absent member is left unchanged"
+// @Success  200    {object} Response
+// @Failure  400    {object} problem.Details
+// @Failure  404    {object} problem.Details
+// @Failure  413    {object} problem.Details
+// @Failure  415    {object} problem.Details
+// @Failure  422    {object} problem.Details
+// @Failure  500    {object} problem.Details
+// @Failure  503    {object} problem.Details
+// @Router   /todos/{todoId} [patch]
+func (h *Handler) Update(c fiber.Ctx) error {
+	values := params.Read(c)
+	id := values.PathUUID("todoId")
+	if err := values.Err(); err != nil {
+		return err
+	}
+
+	var req UpdateRequest
+	if err := c.Bind().WithoutAutoHandling().JSON(&req); err != nil {
+		return err
+	}
+
+	input, err := req.toInput(c.App().Config().StructValidator)
+	if err != nil {
+		return err
+	}
+
+	t, err := h.service.Update(c.Context(), id, input)
 	if err != nil {
 		return err
 	}
