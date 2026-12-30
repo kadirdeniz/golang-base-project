@@ -8,6 +8,7 @@ import (
 	"context"
 
 	"github.com/kadirdeniz/golang-base-project/internal/core/entities"
+	"github.com/kadirdeniz/golang-base-project/internal/core/ports"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -109,6 +110,201 @@ func (_c *TodoRepository_Create_Call) Return(todo entities.Todo, err error) *Tod
 }
 
 func (_c *TodoRepository_Create_Call) RunAndReturn(run func(ctx context.Context, t entities.Todo) (entities.Todo, error)) *TodoRepository_Create_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Delete provides a mock function for the type TodoRepository
+func (_mock *TodoRepository) Delete(ctx context.Context, id string) error {
+	ret := _mock.Called(ctx, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Delete")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
+		r0 = returnFunc(ctx, id)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// TodoRepository_Delete_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Delete'
+type TodoRepository_Delete_Call struct {
+	*mock.Call
+}
+
+// Delete is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id string
+func (_e *TodoRepository_Expecter) Delete(ctx any, id any) *TodoRepository_Delete_Call {
+	return &TodoRepository_Delete_Call{Call: _e.mock.On("Delete", ctx, id)}
+}
+
+func (_c *TodoRepository_Delete_Call) Run(run func(ctx context.Context, id string)) *TodoRepository_Delete_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *TodoRepository_Delete_Call) Return(err error) *TodoRepository_Delete_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *TodoRepository_Delete_Call) RunAndReturn(run func(ctx context.Context, id string) error) *TodoRepository_Delete_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Get provides a mock function for the type TodoRepository
+func (_mock *TodoRepository) Get(ctx context.Context, id string) (entities.Todo, error) {
+	ret := _mock.Called(ctx, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Get")
+	}
+
+	var r0 entities.Todo
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (entities.Todo, error)); ok {
+		return returnFunc(ctx, id)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) entities.Todo); ok {
+		r0 = returnFunc(ctx, id)
+	} else {
+		r0 = ret.Get(0).(entities.Todo)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, id)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// TodoRepository_Get_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Get'
+type TodoRepository_Get_Call struct {
+	*mock.Call
+}
+
+// Get is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id string
+func (_e *TodoRepository_Expecter) Get(ctx any, id any) *TodoRepository_Get_Call {
+	return &TodoRepository_Get_Call{Call: _e.mock.On("Get", ctx, id)}
+}
+
+func (_c *TodoRepository_Get_Call) Run(run func(ctx context.Context, id string)) *TodoRepository_Get_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *TodoRepository_Get_Call) Return(todo entities.Todo, err error) *TodoRepository_Get_Call {
+	_c.Call.Return(todo, err)
+	return _c
+}
+
+func (_c *TodoRepository_Get_Call) RunAndReturn(run func(ctx context.Context, id string) (entities.Todo, error)) *TodoRepository_Get_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Update provides a mock function for the type TodoRepository
+func (_mock *TodoRepository) Update(ctx context.Context, id string, patch ports.TodoPatch) (entities.Todo, error) {
+	ret := _mock.Called(ctx, id, patch)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Update")
+	}
+
+	var r0 entities.Todo
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ports.TodoPatch) (entities.Todo, error)); ok {
+		return returnFunc(ctx, id, patch)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, ports.TodoPatch) entities.Todo); ok {
+		r0 = returnFunc(ctx, id, patch)
+	} else {
+		r0 = ret.Get(0).(entities.Todo)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, ports.TodoPatch) error); ok {
+		r1 = returnFunc(ctx, id, patch)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// TodoRepository_Update_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Update'
+type TodoRepository_Update_Call struct {
+	*mock.Call
+}
+
+// Update is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id string
+//   - patch ports.TodoPatch
+func (_e *TodoRepository_Expecter) Update(ctx any, id any, patch any) *TodoRepository_Update_Call {
+	return &TodoRepository_Update_Call{Call: _e.mock.On("Update", ctx, id, patch)}
+}
+
+func (_c *TodoRepository_Update_Call) Run(run func(ctx context.Context, id string, patch ports.TodoPatch)) *TodoRepository_Update_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 ports.TodoPatch
+		if args[2] != nil {
+			arg2 = args[2].(ports.TodoPatch)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *TodoRepository_Update_Call) Return(todo entities.Todo, err error) *TodoRepository_Update_Call {
+	_c.Call.Return(todo, err)
+	return _c
+}
+
+func (_c *TodoRepository_Update_Call) RunAndReturn(run func(ctx context.Context, id string, patch ports.TodoPatch) (entities.Todo, error)) *TodoRepository_Update_Call {
 	_c.Call.Return(run)
 	return _c
 }
