@@ -2,101 +2,118 @@ package logger_test
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
-	"os"
-	"path/filepath"
+	"testing"
 
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/zap/zapcore"
 
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/logger"
 	"github.com/kadirdeniz/golang-base-project/internal/config"
 )
 
-var _ = Describe("Logger", func() {
-	var output *os.File
+func written(t *testing.T, output *bytes.Buffer) []map[string]any {
+	t.Helper()
 
-	BeforeEach(func() {
-		var err error
-		output, err = os.Create(filepath.Join(GinkgoT().TempDir(), "stderr"))
-		Expect(err).NotTo(HaveOccurred())
-
-		stderr := os.Stderr
-		os.Stderr = output
-		DeferCleanup(func() { os.Stderr = stderr })
-	})
-
-	written := func() []map[string]any {
-		GinkgoHelper()
-
-		_, err := output.Seek(0, 0)
-		Expect(err).NotTo(HaveOccurred())
-
-		var lines []map[string]any
-		scanner := bufio.NewScanner(output)
-		for scanner.Scan() {
-			var line map[string]any
-			Expect(json.Unmarshal(scanner.Bytes(), &line)).To(Succeed())
-			lines = append(lines, line)
-		}
-		Expect(scanner.Err()).NotTo(HaveOccurred())
-
-		return lines
+	var lines []map[string]any
+	scanner := bufio.NewScanner(output)
+	for scanner.Scan() {
+		var line map[string]any
+		require.NoError(t, json.Unmarshal(scanner.Bytes(), &line))
+		lines = append(lines, line)
 	}
+	require.NoError(t, scanner.Err())
 
-	DescribeTable("writes a JSON line with its key-value pairs at its level",
-		func(ctx SpecContext, write func(*logger.Logger, context.Context), level string) {
-			log, sync, err := logger.New(config.Log{Level: zapcore.InfoLevel, Format: "json"})
-			Expect(err).NotTo(HaveOccurred())
+	return lines
+}
 
-			write(log, ctx)
-			sync()
+func TestLogger(t *testing.T) {
+	t.Parallel()
 
-			Expect(written()).To(HaveExactElements(SatisfyAll(
-				HaveKeyWithValue("level", level),
-				HaveKeyWithValue("msg", "Todo created"),
-				HaveKeyWithValue("requestId", "42"),
-				HaveKeyWithValue("attempts", float64(1)),
-				HaveKeyWithValue("ts", MatchRegexp(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}`)),
-				HaveKeyWithValue("caller", MatchRegexp(`^logger/logger_test\.go:\d+$`)),
-			)))
-		},
-		Entry("info", func(l *logger.Logger, ctx context.Context) {
-			l.Info(ctx, "Todo created", "requestId", "42", "attempts", 1)
-		}, "info"),
-		Entry("error", func(l *logger.Logger, ctx context.Context) {
-			l.Error(ctx, "Todo created", "requestId", "42", "attempts", 1)
-		}, "error"),
-	)
+	t.Run("writes a JSON line with its key-value pairs at its level", func(t *testing.T) {
+		t.Parallel()
 
-	It("leaves out the levels below the configured one", func(ctx SpecContext) {
-		log, sync, err := logger.New(config.Log{Level: zapcore.ErrorLevel, Format: "json"})
-		Expect(err).NotTo(HaveOccurred())
+		tests := []struct {
+			name  string
+			write func(*logger.Logger, context.Context)
+			level string
+		}{
+			{
+				name: "info",
+				write: func(l *logger.Logger, ctx context.Context) {
+					l.Info(ctx, "Todo created", "requestId", "42", "attempts", 1)
+				},
+				level: "info",
+			},
+			{
+				name: "error",
+				write: func(l *logger.Logger, ctx context.Context) {
+					l.Error(ctx, "Todo created", "requestId", "42", "attempts", 1)
+				},
+				level: "error",
+			},
+		}
 
-		log.Info(ctx, "Todo created")
-		log.Error(ctx, "Todo failed")
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				t.Parallel()
+
+				var output bytes.Buffer
+				log, sync, err := logger.NewWithOutput(config.Log{Level: zapcore.InfoLevel, Format: "json"}, &output)
+				require.NoError(t, err)
+
+				tt.write(log, t.Context())
+				sync()
+
+				lines := written(t, &output)
+				require.Len(t, lines, 1)
+				require.Equal(t, tt.level, lines[0]["level"])
+				require.Equal(t, "Todo created", lines[0]["msg"])
+				require.Equal(t, "42", lines[0]["requestId"])
+				require.InDelta(t, float64(1), lines[0]["attempts"], 0)
+				require.Regexp(t, `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}`, lines[0]["ts"])
+				require.Regexp(t, `^logger/logger_test\.go:\d+$`, lines[0]["caller"])
+			})
+		}
+	})
+
+	t.Run("leaves out the levels below the configured one", func(t *testing.T) {
+		t.Parallel()
+
+		var output bytes.Buffer
+		log, sync, err := logger.NewWithOutput(config.Log{Level: zapcore.ErrorLevel, Format: "json"}, &output)
+		require.NoError(t, err)
+
+		log.Info(t.Context(), "Todo created")
+		log.Error(t.Context(), "Todo failed")
 		sync()
 
-		Expect(written()).To(HaveExactElements(HaveKeyWithValue("msg", "Todo failed")))
+		lines := written(t, &output)
+		require.Len(t, lines, 1)
+		require.Equal(t, "Todo failed", lines[0]["msg"])
 	})
 
-	It("writes console lines", func(ctx SpecContext) {
-		log, sync, err := logger.New(config.Log{Level: zapcore.InfoLevel, Format: "console"})
-		Expect(err).NotTo(HaveOccurred())
+	t.Run("writes console lines", func(t *testing.T) {
+		t.Parallel()
 
-		log.Info(ctx, "Todo created", "requestId", "42")
+		var output bytes.Buffer
+		log, sync, err := logger.NewWithOutput(config.Log{Level: zapcore.InfoLevel, Format: "console"}, &output)
+		require.NoError(t, err)
+
+		log.Info(t.Context(), "Todo created", "requestId", "42")
 		sync()
 
-		content, err := os.ReadFile(output.Name())
-		Expect(err).NotTo(HaveOccurred())
-		Expect(string(content)).To(MatchRegexp(`^\d{4}-\d{2}-\d{2}T\S+\tinfo\tlogger/logger_test\.go:\d+\tTodo created\t\{"requestId": "42"\}\n$`))
+		require.Regexp(t, `^\d{4}-\d{2}-\d{2}T\S+\tinfo\tlogger/logger_test\.go:\d+\tTodo created\t\{"requestId": "42"\}\n$`, output.String())
 	})
 
-	It("rejects an unknown format", func() {
-		_, _, err := logger.New(config.Log{Level: zapcore.InfoLevel, Format: "xml"})
+	t.Run("rejects an unknown format", func(t *testing.T) {
+		t.Parallel()
 
-		Expect(err).To(MatchError(ContainSubstring(`"xml"`)))
+		var output bytes.Buffer
+		_, _, err := logger.NewWithOutput(config.Log{Level: zapcore.InfoLevel, Format: "xml"}, &output)
+
+		require.ErrorContains(t, err, `"xml"`)
 	})
-})
+}

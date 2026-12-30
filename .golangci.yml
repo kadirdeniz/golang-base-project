@@ -54,14 +54,6 @@ linters:
       - path-except: '_test\.go$'
         linters:
           - forbidigo
-      - path: '^internal/adapters/logger/'
-        linters:
-          - forbidigo
-          - paralleltest
-          - testifylint
-          - testpackage
-          - tparallel
-          - usetesting
       - path: '^internal/adapters/http/middleware/'
         linters:
           - forbidigo

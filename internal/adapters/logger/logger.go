@@ -2,6 +2,10 @@ package logger
 
 import (
 	"context"
+	"fmt"
+	"io"
+	"os"
+	"time"
 
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
@@ -14,16 +18,37 @@ type Logger struct {
 }
 
 func New(cfg config.Log) (*Logger, func(), error) {
-	zapConfig := zap.NewProductionConfig()
-	zapConfig.Level = zap.NewAtomicLevelAt(cfg.Level)
-	zapConfig.Encoding = cfg.Format
-	zapConfig.EncoderConfig.EncodeTime = zapcore.ISO8601TimeEncoder
-	zapConfig.DisableStacktrace = true
+	return NewWithOutput(cfg, os.Stderr)
+}
 
-	logger, err := zapConfig.Build(zap.AddCallerSkip(1))
-	if err != nil {
-		return nil, nil, err
+func NewWithOutput(cfg config.Log, output io.Writer) (*Logger, func(), error) {
+	zapConfig := zap.NewProductionConfig()
+	zapConfig.EncoderConfig.EncodeTime = zapcore.ISO8601TimeEncoder
+
+	var encoder zapcore.Encoder
+	switch cfg.Format {
+	case "json":
+		encoder = zapcore.NewJSONEncoder(zapConfig.EncoderConfig)
+	case "console":
+		encoder = zapcore.NewConsoleEncoder(zapConfig.EncoderConfig)
+	default:
+		return nil, nil, fmt.Errorf("unknown log format %q", cfg.Format)
 	}
+
+	core := zapcore.NewCore(encoder, zapcore.AddSync(output), zap.NewAtomicLevelAt(cfg.Level))
+	core = zapcore.NewSamplerWithOptions(
+		core,
+		time.Second,
+		zapConfig.Sampling.Initial,
+		zapConfig.Sampling.Thereafter,
+	)
+
+	logger := zap.New(
+		core,
+		zap.AddCaller(),
+		zap.ErrorOutput(zapcore.Lock(os.Stderr)),
+		zap.AddCallerSkip(1),
+	)
 
 	return &Logger{sugar: logger.Sugar()}, func() { _ = logger.Sync() }, nil
 }
