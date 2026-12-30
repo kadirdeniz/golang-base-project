@@ -1,10 +1,11 @@
 # 0005. Execution and review
 
-Status: accepted, 2026-12-27.
+Status: accepted, 2026-12-27; execution method changed 2026-12-30.
 
 ## Decision
 
-- Approved plans are executed with superpowers' subagent-driven-development:
+- The execution method is the one writing-plans recommends for the plan; do not ask the owner. It recommends inline ("native") execution when the tasks are tightly coupled, and subagent-driven development otherwise (owner, 2026-12-30).
+- Subagent-driven development runs as:
   - a fresh implementer subagent per task, working test-first;
   - a review after **every** task (spec compliance and quality), with fix rounds that resume the implementer and end in a scoped re-review;
   - a final whole-branch review on the most capable model, then one fix wave and one scoped re-review.
