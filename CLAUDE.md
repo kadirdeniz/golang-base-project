@@ -7,7 +7,8 @@ This repository is a reference project: a deliberately small todo app (Go API, P
 - Three approvals: the requirements, then the design and the plan, then the pull request. Between the second and the third, work autonomously and list every call you made in the pull request description (0002).
 - Gitflow: `feature/<name>` from `dev`, squash-merged into `dev`; `release/<x.y.z>` and `hotfix/<x.y.z>` merged into `main` with a merge commit and tagged `v<x.y.z>`, then `main` back-merged into `dev`. Never commit to `main` or `dev` directly. Conventional Commits (0003).
 - Record every settled decision in `docs/decisions/` in the same branch as the work, and add its line below (0001).
-- Specs go in `docs/superpowers/specs/`, plans in `docs/superpowers/plans/`. Plans are executed with a review after every task (0005).
+- Specs go in `docs/superpowers/specs/`, plans in `docs/superpowers/plans/`. Run a plan with the execution method writing-plans recommends, without asking; subagent-driven runs review every task (0005).
+- When a plan is finished, always push the branch and open a pull request into `dev` (finishing-a-development-branch's "Push and create a Pull Request"), without showing its menu. A run that cannot finish opens a draft pull request that says where it stopped (0018).
 - The owner converses in Turkish; everything written into the repository is English.
 
 ## Worktrees
@@ -45,6 +46,7 @@ This repository is a reference project: a deliberately small todo app (Go API, P
 - [0015](docs/decisions/0015-development-environment.md) Development environment: host development, dependencies-only compose, per-worktree environments through `env.sh`.
 - [0016](docs/decisions/0016-tests.md) Tests: next to the code, mocks in `test/mocks`, integration tag and testcontainers, e2e through the web later.
 - [0017](docs/decisions/0017-toolchain-and-generated-code.md) Toolchain and generated code: Go 1.27.5, tool install paths, generated files committed.
+- [0018](docs/decisions/0018-overnight-runs.md) Overnight runs: approve in the evening, run unattended, a pull request (or a draft with the blocker) in the morning.
 
 ## Open topics
 
@@ -52,5 +54,6 @@ Not decided yet, so not recorded; ask the owner instead of guessing (0001):
 
 - The list API contract, decided in the design of the next slice: cursor or offset pagination, parameter names, default and maximum page size, the response envelope, total counts, ordering, cursor encoding and the invalid-cursor answer, errors for query parameters (400 or 422, and their codes), unknown query parameters, `null` or omitted fields, and the PATCH media type.
 - Deleting remote feature branches after a merge, and GitHub's squash-merge default message (PR title and description).
+- How an overnight run answers permission requests: deny and report, or allow some (0018).
 
 Later steps: CI workflows and branch rulesets; lefthook, cocogitto and the depguard configuration; one install path for all tools; the mockery template; the future of Wire and swag v2; per-layer rules in `.claude/rules/`, skills and agents; the frontend.
