@@ -55,5 +55,7 @@ Not decided yet, so not recorded; ask the owner instead of guessing (0001):
 
 - Deleting remote feature branches after a merge, and GitHub's squash-merge default message (PR title and description).
 - How an overnight run answers permission requests: deny and report, or allow some (0018).
+- Whether the OpenAPI marks response members `required` (decide with the web app) (0019).
+- ETag and `If-Match` for lost updates (0019).
 
-Later steps: CI workflows and branch rulesets; lefthook, cocogitto and the depguard configuration; one install path for all tools; the future of Wire and swag v2; per-layer rules in `.claude/rules/`, skills and agents; the frontend.
+Later steps: CI workflows and branch rulesets; lefthook, cocogitto and the depguard configuration; one install path for all tools; the future of Wire and swag v2 (including the OpenAPI 3.1 null form `type: [T, "null"]`, which swag v2 rc6 cannot write, 0019); per-layer rules in `.claude/rules/`, skills and agents; the frontend.

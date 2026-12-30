@@ -81,7 +81,8 @@ So `PATCH /api/v1/todos/not-a-uuid` with an invalid body answers 400 for `todoId
 
 ### Nulls
 
-- Responses always contain every member. A member without a value is `null`; arrays and booleans are never `null`. Response DTOs carry no `omitempty` or `omitzero`.
+- Resource and list responses always contain every member. A member without a value is `null`; arrays and booleans are never `null`. Their DTOs carry no `omitempty` or `omitzero`.
+- problem+json answers are not resource responses: they keep their optional members as 0009 defines them. `errors` is left out when there are none (`invalid-cursor`, `not-found`), and an `errors` item leaves out the unused `pointer` or `parameter`. That is why `problem.Details` and `problem.FieldError` keep `omitempty`.
 - A nullable member is a pointer whose struct tag carries `extensions:"nullable"`, so the OpenAPI marks it `nullable: true`. `nextCursor` is the first nullable member; every later one uses the same tag.
 
 ### Lookups, updates and deletes
@@ -171,4 +172,4 @@ Sources: the design `docs/superpowers/specs/2026-12-30-todo-crud-design.md` (its
 
 - `internal/adapters/http/params/params.go` (query and path parameters, cursors), `internal/adapters/http/patch/patch.go` (merge-patch members), `internal/adapters/http/todo/` (`handler.go`, `dto.go`, `router.go` and one test file per endpoint), `internal/adapters/http/problem/problem.go`, `internal/adapters/http/middleware/requirejson.go`.
 - `internal/core/ports/todo.go`, `internal/adapters/database/todo/repository.go`, `internal/adapters/database/migrations/20261230210551_index_todos.sql`.
-- Open: the OpenAPI 3.1 form `type: [T, "null"]` once swag can write it; the OpenAPI marks no response member as `required`, so a generated client types every member as optional (to settle with the web app); ETag and `If-Match`.
+- Open, listed in CLAUDE.md: the OpenAPI 3.1 form `type: [T, "null"]` once swag can write it (Later steps, the future of Wire and swag v2); whether the OpenAPI marks response members `required`, since today a generated client types every member as optional (Open topics, to decide with the web app); ETag and `If-Match` for lost updates (Open topics).
