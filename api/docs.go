@@ -68,6 +68,7 @@ const docTemplate = `{
                         "uniqueItems": false
                     },
                     "nextCursor": {
+                        "nullable": true,
                         "type": "string"
                     }
                 },
@@ -122,7 +123,7 @@ const docTemplate = `{
     "paths": {
         "/todos": {
             "get": {
-                "description": "A page of todos. nextCursor is null on the last page; to fetch the next page, send it as cursor with the same sort and completed.",
+                "description": "A page of todos. To fetch the next page, send nextCursor as cursor with the same sort and completed.",
                 "parameters": [
                     {
                         "description": "The page size; a larger value is lowered to 100",

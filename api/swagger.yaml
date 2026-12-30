@@ -41,6 +41,7 @@ components:
           type: array
           uniqueItems: false
         nextCursor:
+          nullable: true
           type: string
       type: object
     todo.Response:
@@ -77,8 +78,8 @@ openapi: 3.1.0
 paths:
   /todos:
     get:
-      description: A page of todos. nextCursor is null on the last page; to fetch
-        the next page, send it as cursor with the same sort and completed.
+      description: A page of todos. To fetch the next page, send nextCursor as cursor
+        with the same sort and completed.
       parameters:
       - description: The page size; a larger value is lowered to 100
         in: query

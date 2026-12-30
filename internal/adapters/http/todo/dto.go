@@ -64,7 +64,7 @@ type Response struct {
 
 type ListResponse struct {
 	Items      []Response `json:"items"`
-	NextCursor *string    `json:"nextCursor"`
+	NextCursor *string    `json:"nextCursor" extensions:"nullable"`
 }
 
 type listRequest struct {
@@ -214,8 +214,19 @@ func (r listRequest) toListResponse(page ports.TodoPage) (ListResponse, error) {
 
 func (c cursor) valid() bool {
 	id, err := uuid.Parse(c.ID)
+	if c.Version != cursorVersion || err != nil || id.String() != c.ID {
+		return false
+	}
 
-	return c.Version == cursorVersion && err == nil && id.String() == c.ID
+	sort, known := listSorts[c.Sort]
+	if !known {
+		return false
+	}
+	if sort == ports.TodoSortTitleAsc || sort == ports.TodoSortTitleDesc {
+		return c.Title != ""
+	}
+
+	return !c.CreatedAt.IsZero()
 }
 
 func (c cursor) matches(sort string, completed *bool) bool {

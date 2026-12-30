@@ -62,7 +62,7 @@ func (h *Handler) Create(c fiber.Ctx) error {
 }
 
 // @Summary      List todos
-// @Description  A page of todos. nextCursor is null on the last page; to fetch the next page, send it as cursor with the same sort and completed.
+// @Description  A page of todos. To fetch the next page, send nextCursor as cursor with the same sort and completed.
 // @Tags         todos
 // @Produce      json
 // @Param        limit     query    int    false "The page size; a larger value is lowered to 100" minimum(1) maximum(100) default(20)

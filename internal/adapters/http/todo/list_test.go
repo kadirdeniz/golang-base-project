@@ -393,6 +393,7 @@ func TestList(t *testing.T) {
 		}
 		tests := []struct {
 			name   string
+			sort   string
 			cursor string
 		}{
 			{name: "with base64 padding", cursor: "e30="},
@@ -402,6 +403,11 @@ func TestList(t *testing.T) {
 			{name: "without a version", cursor: encode(`{"sort":"-createdAt","id":"01940000-0000-7000-8000-000000000000","createdAt":"2026-12-27T10:00:00Z"}`)},
 			{name: "with an id that is not a UUID", cursor: encode(`{"v":1,"sort":"-createdAt","id":"not-a-uuid","createdAt":"2026-12-27T10:00:00Z"}`)},
 			{name: "with a creation time that is not a time", cursor: encode(`{"v":1,"sort":"-createdAt","id":"01940000-0000-7000-8000-000000000000","createdAt":"yesterday"}`)},
+			{name: "of a -createdAt sort without its creation time", cursor: encode(`{"v":1,"sort":"-createdAt","id":"01940000-0000-7000-8000-000000000000","title":"Buy milk"}`)},
+			{name: "of a createdAt sort without its creation time", sort: "createdAt", cursor: encode(`{"v":1,"sort":"createdAt","id":"01940000-0000-7000-8000-000000000000"}`)},
+			{name: "of a title sort without its title", sort: "title", cursor: encode(`{"v":1,"sort":"title","id":"01940000-0000-7000-8000-000000000000","createdAt":"2026-12-27T10:00:00Z"}`)},
+			{name: "of a -title sort with an empty title", sort: "-title", cursor: encode(`{"v":1,"sort":"-title","id":"01940000-0000-7000-8000-000000000000","title":""}`)},
+			{name: "of an unknown sort", cursor: encode(`{"v":1,"sort":"updatedAt","id":"01940000-0000-7000-8000-000000000000","createdAt":"2026-12-27T10:00:00Z"}`)},
 			{name: "empty", cursor: ""},
 		}
 
@@ -409,7 +415,11 @@ func TestList(t *testing.T) {
 			t.Run(tt.name, func(t *testing.T) {
 				t.Parallel()
 
-				resp := listTodos(t, todomocks.NewService(t), "?cursor="+tt.cursor)
+				query := "?cursor=" + tt.cursor
+				if tt.sort != "" {
+					query = "?sort=" + tt.sort + "&cursor=" + tt.cursor
+				}
+				resp := listTodos(t, todomocks.NewService(t), query)
 
 				requireParameterErrors(t, resp, `[{"parameter":"cursor","code":"invalid"}]`)
 			})
