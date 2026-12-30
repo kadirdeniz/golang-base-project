@@ -321,6 +321,29 @@ func TestRepository_List(t *testing.T) {
 
 		require.EqualError(t, err, "unknown todo sort 99")
 	})
+
+	t.Run("returns an error for a limit below 1", func(t *testing.T) {
+		t.Parallel()
+
+		tests := []struct {
+			name  string
+			limit int
+			want  string
+		}{
+			{name: "zero", limit: 0, want: "todo list limit 0 is below 1"},
+			{name: "a negative limit", limit: -1, want: "todo list limit -1 is below 1"},
+		}
+
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				t.Parallel()
+
+				_, err := tododb.NewRepository(seed(t)).List(t.Context(), ports.TodoListQuery{Limit: tt.limit})
+
+				require.EqualError(t, err, tt.want)
+			})
+		}
+	})
 }
 
 func TestRepository_Update(t *testing.T) {

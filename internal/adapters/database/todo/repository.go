@@ -56,6 +56,9 @@ func (r *Repository) List(ctx context.Context, query ports.TodoListQuery) (ports
 	if !ok {
 		return ports.TodoPage{}, fmt.Errorf("unknown todo sort %d", query.Sort)
 	}
+	if query.Limit < 1 {
+		return ports.TodoPage{}, fmt.Errorf("todo list limit %d is below 1", query.Limit)
+	}
 
 	args := pgx.NamedArgs{"limit": query.Limit + 1}
 	var conditions []string
