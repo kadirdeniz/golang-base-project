@@ -41,6 +41,61 @@ func TestRequireJSON(t *testing.T) {
 		}
 	})
 
+	t.Run("passes a merge patch or JSON body on PATCH", func(t *testing.T) {
+		t.Parallel()
+
+		for _, contentType := range []string{"application/merge-patch+json", "application/merge-patch+json; charset=utf-8", "application/json"} {
+			t.Run(contentType, func(t *testing.T) {
+				t.Parallel()
+
+				req := httptest.NewRequestWithContext(t.Context(), nethttp.MethodPatch, "/todos", strings.NewReader(`{"completed":true}`))
+				req.Header.Set(fiber.HeaderContentType, contentType)
+
+				require.Equal(t, nethttp.StatusNoContent, serveRequireJSON(t, req).StatusCode)
+			})
+		}
+	})
+
+	t.Run("answers 415 with Accept-Patch to a PATCH body of another media type", func(t *testing.T) {
+		t.Parallel()
+
+		tests := []struct {
+			name        string
+			contentType string
+		}{
+			{name: "text", contentType: fiber.MIMETextPlain},
+			{name: "no Content-Type", contentType: ""},
+		}
+
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				t.Parallel()
+
+				req := httptest.NewRequestWithContext(t.Context(), nethttp.MethodPatch, "/todos", strings.NewReader(`{"completed":true}`))
+				if tt.contentType != "" {
+					req.Header.Set(fiber.HeaderContentType, tt.contentType)
+				}
+
+				resp := serveRequireJSON(t, req)
+
+				require.Equal(t, nethttp.StatusUnsupportedMediaType, resp.StatusCode)
+				require.Equal(t, "application/merge-patch+json, application/json", resp.Header.Get(fiber.HeaderAcceptPatch))
+			})
+		}
+	})
+
+	t.Run("answers 415 without Accept-Patch to a merge patch body on POST", func(t *testing.T) {
+		t.Parallel()
+
+		req := httptest.NewRequestWithContext(t.Context(), nethttp.MethodPost, "/todos", strings.NewReader(`{"title":"Buy milk"}`))
+		req.Header.Set(fiber.HeaderContentType, "application/merge-patch+json")
+
+		resp := serveRequireJSON(t, req)
+
+		require.Equal(t, nethttp.StatusUnsupportedMediaType, resp.StatusCode)
+		require.Empty(t, resp.Header.Get(fiber.HeaderAcceptPatch))
+	})
+
 	t.Run("answers 415 to a body of another media type", func(t *testing.T) {
 		t.Parallel()
 

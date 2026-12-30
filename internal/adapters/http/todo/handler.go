@@ -5,6 +5,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
+	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/params"
 	"github.com/kadirdeniz/golang-base-project/internal/core/entities"
 	coretodo "github.com/kadirdeniz/golang-base-project/internal/core/services/todo"
 )
@@ -36,6 +37,10 @@ func NewHandler(service Service) *Handler {
 // @Failure  503  {object} problem.Details
 // @Router   /todos [post]
 func (h *Handler) Create(c fiber.Ctx) error {
+	if err := params.Read(c).Err(); err != nil {
+		return err
+	}
+
 	var req CreateRequest
 	if err := c.Bind().WithoutAutoHandling().Body(&req); err != nil {
 		return err

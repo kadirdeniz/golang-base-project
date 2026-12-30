@@ -37,6 +37,9 @@ const docTemplate = `{
                     "code": {
                         "type": "string"
                     },
+                    "parameter": {
+                        "type": "string"
+                    },
                     "pointer": {
                         "type": "string"
                     }

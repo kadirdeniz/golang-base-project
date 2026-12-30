@@ -55,6 +55,16 @@ func TestCreate(t *testing.T) {
 		require.JSONEq(t, `{"type":"/problems/validation-error","title":"Your request is not valid.","status":422,"requestId":"test-request-id","errors":[{"pointer":"#/id","code":"unknown"}]}`, resp.Body)
 	})
 
+	t.Run("rejects a query parameter it does not define", func(t *testing.T) {
+		t.Parallel()
+
+		resp := send(t, todomocks.NewService(t), nethttp.MethodPost, "/api/v1/todos?x=1", `{"title":"Buy milk"}`, fiber.MIMEApplicationJSON)
+
+		require.Equal(t, nethttp.StatusBadRequest, resp.StatusCode)
+		require.Equal(t, "application/problem+json", resp.Header.Get(fiber.HeaderContentType))
+		require.JSONEq(t, `{"type":"/problems/invalid-parameters","title":"The request parameters are not valid.","status":400,"requestId":"test-request-id","errors":[{"parameter":"x","code":"unknown"}]}`, resp.Body)
+	})
+
 	t.Run("accepts 200 characters counted as characters, not bytes", func(t *testing.T) {
 		t.Parallel()
 

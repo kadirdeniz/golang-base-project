@@ -10,7 +10,9 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/requestid"
 	"github.com/gofiber/utils/v2"
 
+	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/params"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/validation"
+	"github.com/kadirdeniz/golang-base-project/internal/core/ports"
 )
 
 var pointerEscaper = strings.NewReplacer("~", "~0", "/", "~1")
@@ -23,6 +25,16 @@ var known = []struct {
 		Type:   "/problems/request-timeout",
 		Title:  "The request took too long.",
 		Status: fiber.StatusServiceUnavailable,
+	}},
+	{params.ErrCursorMismatch, Details{
+		Type:   "/problems/invalid-cursor",
+		Title:  "The cursor is not valid for this request.",
+		Status: fiber.StatusBadRequest,
+	}},
+	{ports.ErrNotFound, Details{
+		Type:   "/problems/not-found",
+		Title:  "The resource was not found.",
+		Status: fiber.StatusNotFound,
 	}},
 }
 
@@ -39,8 +51,9 @@ type Details struct {
 }
 
 type FieldError struct {
-	Pointer string `json:"pointer"`
-	Code    string `json:"code"`
+	Pointer   string `json:"pointer,omitempty"`
+	Parameter string `json:"parameter,omitempty"`
+	Code      string `json:"code"`
 }
 
 func NewErrorHandler(logger Logger) fiber.ErrorHandler {
@@ -72,6 +85,24 @@ func describe(err error) (Details, bool) {
 		}
 
 		return validationProblem(fieldErrors), false
+	}
+
+	var paramErrors params.Errors
+	if errors.As(err, &paramErrors) {
+		fieldErrors := make([]FieldError, 0, len(paramErrors))
+		for _, e := range paramErrors {
+			fieldErrors = append(fieldErrors, FieldError{
+				Parameter: e.Parameter,
+				Code:      e.Code,
+			})
+		}
+
+		return Details{
+			Type:   "/problems/invalid-parameters",
+			Title:  "The request parameters are not valid.",
+			Status: fiber.StatusBadRequest,
+			Errors: fieldErrors,
+		}, false
 	}
 
 	var bindErr *fiber.BindError

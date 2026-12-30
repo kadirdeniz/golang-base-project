@@ -15,8 +15,10 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/params"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/problem"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/validation"
+	"github.com/kadirdeniz/golang-base-project/internal/core/ports"
 	"github.com/kadirdeniz/golang-base-project/test/fibertest"
 	problemmocks "github.com/kadirdeniz/golang-base-project/test/mocks/adapters/http/problem"
 )
@@ -96,6 +98,24 @@ func TestNewErrorHandler(t *testing.T) {
 				err:    &fiber.BindError{Source: fiber.BindSourceBody, Err: errors.New("unexpected end of JSON input")},
 				status: nethttp.StatusBadRequest,
 				body:   `{"type":"/problems/malformed-body","title":"The request body is not valid JSON.","status":400,"requestId":"test-request-id"}`,
+			},
+			{
+				name:   "parameter errors",
+				err:    params.Errors{{Parameter: "limit", Code: "invalid"}, {Parameter: "x", Code: "unknown"}},
+				status: nethttp.StatusBadRequest,
+				body:   `{"type":"/problems/invalid-parameters","title":"The request parameters are not valid.","status":400,"requestId":"test-request-id","errors":[{"parameter":"limit","code":"invalid"},{"parameter":"x","code":"unknown"}]}`,
+			},
+			{
+				name:   "a cursor that does not match the request",
+				err:    params.ErrCursorMismatch,
+				status: nethttp.StatusBadRequest,
+				body:   `{"type":"/problems/invalid-cursor","title":"The cursor is not valid for this request.","status":400,"requestId":"test-request-id"}`,
+			},
+			{
+				name:   "a resource that does not exist",
+				err:    fmt.Errorf("get todo: %w", ports.ErrNotFound),
+				status: nethttp.StatusNotFound,
+				body:   `{"type":"/problems/not-found","title":"The resource was not found.","status":404,"requestId":"test-request-id"}`,
 			},
 			{
 				name:   "a Fiber error",

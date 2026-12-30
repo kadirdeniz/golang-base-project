@@ -20,6 +20,8 @@ components:
       properties:
         code:
           type: string
+        parameter:
+          type: string
         pointer:
           type: string
       type: object
