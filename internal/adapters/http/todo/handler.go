@@ -12,6 +12,8 @@ import (
 
 type Service interface {
 	Create(ctx context.Context, input coretodo.CreateInput) (entities.Todo, error)
+	Get(ctx context.Context, id string) (entities.Todo, error)
+	Delete(ctx context.Context, id string) error
 }
 
 type Handler struct {
@@ -53,11 +55,53 @@ func (h *Handler) Create(c fiber.Ctx) error {
 
 	c.Location(c.Route().Path + "/" + t.ID)
 
-	return c.Status(fiber.StatusCreated).JSON(Response{
-		ID:        t.ID,
-		Title:     t.Title,
-		Completed: t.Completed(),
-		CreatedAt: t.CreatedAt,
-		UpdatedAt: t.UpdatedAt,
-	})
+	return c.Status(fiber.StatusCreated).JSON(toResponse(t))
+}
+
+// @Summary  Get a todo
+// @Tags     todos
+// @Produce  json
+// @Param    todoId path     string true "The todo's id" format(uuid)
+// @Success  200    {object} Response
+// @Failure  400    {object} problem.Details
+// @Failure  404    {object} problem.Details
+// @Failure  500    {object} problem.Details
+// @Failure  503    {object} problem.Details
+// @Router   /todos/{todoId} [get]
+func (h *Handler) Get(c fiber.Ctx) error {
+	values := params.Read(c)
+	id := values.PathUUID("todoId")
+	if err := values.Err(); err != nil {
+		return err
+	}
+
+	t, err := h.service.Get(c.Context(), id)
+	if err != nil {
+		return err
+	}
+
+	return c.JSON(toResponse(t))
+}
+
+// @Summary  Delete a todo
+// @Tags     todos
+// @Param    todoId path string true "The todo's id" format(uuid)
+// @Success  204
+// @Failure  400    {object} problem.Details
+// @Failure  404    {object} problem.Details
+// @Failure  500    {object} problem.Details
+// @Failure  503    {object} problem.Details
+// @Router   /todos/{todoId} [delete]
+func (h *Handler) Delete(c fiber.Ctx) error {
+	values := params.Read(c)
+	id := values.PathUUID("todoId")
+	if err := values.Err(); err != nil {
+		return err
+	}
+
+	if err := h.service.Delete(c.Context(), id); err != nil {
+		return err
+	}
+
+	return c.SendStatus(fiber.StatusNoContent)
 }

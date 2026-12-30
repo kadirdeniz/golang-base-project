@@ -12,4 +12,6 @@ func NewRouter(handler *Handler) *Router {
 
 func (r *Router) Register(router fiber.Router) {
 	router.Post("/todos", r.handler.Create)
+	router.Get("/todos/:todoId", r.handler.Get)
+	router.Delete("/todos/:todoId", r.handler.Delete)
 }

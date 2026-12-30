@@ -119,5 +119,88 @@ paths:
       summary: Create a todo
       tags:
       - todos
+  /todos/{todoId}:
+    delete:
+      parameters:
+      - description: The todo's id
+        in: path
+        name: todoId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/problem.Details'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/problem.Details'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/problem.Details'
+          description: Internal Server Error
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/problem.Details'
+          description: Service Unavailable
+      summary: Delete a todo
+      tags:
+      - todos
+    get:
+      parameters:
+      - description: The todo's id
+        in: path
+        name: todoId
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/todo.Response'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/problem.Details'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/problem.Details'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/problem.Details'
+          description: Internal Server Error
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/problem.Details'
+          description: Service Unavailable
+      summary: Get a todo
+      tags:
+      - todos
 servers:
 - url: /api/v1

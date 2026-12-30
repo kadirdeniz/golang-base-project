@@ -29,9 +29,9 @@ func serve(t *testing.T, req *nethttp.Request, service httptodo.Service, loggedE
 	t.Helper()
 
 	logger := httpmocks.NewLogger(t)
-	logger.EXPECT().Info(mock.Anything, "Request handled", withPath(req.URL.Path)).Once()
+	logger.EXPECT().Info(mock.Anything, "Request handled", withPath(req.URL.EscapedPath())).Once()
 	for _, msg := range loggedErrors {
-		logger.EXPECT().Error(mock.Anything, msg, withPath(req.URL.Path)).Once()
+		logger.EXPECT().Error(mock.Anything, msg, withPath(req.URL.EscapedPath())).Once()
 	}
 	router := httptodo.NewRouter(httptodo.NewHandler(service))
 	cfg := config.API{RequestTimeout: 5 * time.Second}
