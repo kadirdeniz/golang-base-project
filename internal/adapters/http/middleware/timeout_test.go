@@ -3,17 +3,21 @@ package middleware_test
 import (
 	nethttp "net/http"
 	"net/http/httptest"
+	"testing"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/require"
 
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/middleware"
 )
 
-var _ = Describe("RequestTimeout", func() {
-	It("gives the request context a deadline within the timeout", func(ctx SpecContext) {
+func TestRequestTimeout(t *testing.T) {
+	t.Parallel()
+
+	t.Run("gives the request context a deadline within the timeout", func(t *testing.T) {
+		t.Parallel()
+
 		var (
 			deadline time.Time
 			ok       bool
@@ -28,13 +32,11 @@ var _ = Describe("RequestTimeout", func() {
 			return c.SendString("pong")
 		})
 
-		resp, err := app.Test(httptest.NewRequestWithContext(ctx, nethttp.MethodGet, "/ping", nil))
-		Expect(err).NotTo(HaveOccurred())
-		DeferCleanup(resp.Body.Close)
+		resp := send(t, app, httptest.NewRequestWithContext(t.Context(), nethttp.MethodGet, "/ping", nil))
 
-		Expect(resp).To(HaveHTTPBody("pong"))
-		Expect(ok).To(BeTrue())
-		Expect(deadline).To(BeTemporally(">", now))
-		Expect(deadline).To(BeTemporally("<=", now.Add(50*time.Millisecond)))
+		require.Equal(t, "pong", resp.Body)
+		require.True(t, ok)
+		require.True(t, deadline.After(now))
+		require.False(t, deadline.After(now.Add(50*time.Millisecond)))
 	})
-})
+}

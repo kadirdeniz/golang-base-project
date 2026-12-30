@@ -3,32 +3,44 @@ package middleware_test
 import (
 	nethttp "net/http"
 	"net/http/httptest"
+	"testing"
 
 	"github.com/gofiber/fiber/v3"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/require"
 
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/middleware"
 )
 
-var _ = Describe("SecurityHeaders", func() {
-	DescribeTable("adds",
-		func(ctx SpecContext, header, value string) {
-			app := fiber.New()
-			app.Use(middleware.SecurityHeaders())
-			app.Get("/ping", func(c fiber.Ctx) error { return c.SendString("pong") })
+func TestSecurityHeaders(t *testing.T) {
+	t.Parallel()
 
-			resp, err := app.Test(httptest.NewRequestWithContext(ctx, nethttp.MethodGet, "/ping", nil))
-			Expect(err).NotTo(HaveOccurred())
-			DeferCleanup(resp.Body.Close)
+	t.Run("adds", func(t *testing.T) {
+		t.Parallel()
 
-			Expect(resp).To(HaveHTTPHeaderWithValue(header, value))
-			Expect(resp).To(HaveHTTPBody("pong"))
-		},
-		Entry(nil, fiber.HeaderXContentTypeOptions, "nosniff"),
-		Entry(nil, fiber.HeaderXFrameOptions, "DENY"),
-		Entry(nil, fiber.HeaderContentSecurityPolicy, "frame-ancestors 'none'"),
-		Entry(nil, fiber.HeaderReferrerPolicy, "no-referrer"),
-		Entry(nil, fiber.HeaderCacheControl, "no-store"),
-	)
-})
+		tests := []struct {
+			header string
+			value  string
+		}{
+			{header: fiber.HeaderXContentTypeOptions, value: "nosniff"},
+			{header: fiber.HeaderXFrameOptions, value: "DENY"},
+			{header: fiber.HeaderContentSecurityPolicy, value: "frame-ancestors 'none'"},
+			{header: fiber.HeaderReferrerPolicy, value: "no-referrer"},
+			{header: fiber.HeaderCacheControl, value: "no-store"},
+		}
+
+		for _, tt := range tests {
+			t.Run(tt.header, func(t *testing.T) {
+				t.Parallel()
+
+				app := fiber.New()
+				app.Use(middleware.SecurityHeaders())
+				app.Get("/ping", func(c fiber.Ctx) error { return c.SendString("pong") })
+
+				resp := send(t, app, httptest.NewRequestWithContext(t.Context(), nethttp.MethodGet, "/ping", nil))
+
+				require.Equal(t, tt.value, resp.Header.Get(tt.header))
+				require.Equal(t, "pong", resp.Body)
+			})
+		}
+	})
+}

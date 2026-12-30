@@ -14,12 +14,14 @@ packages:
       Logger:
   github.com/kadirdeniz/golang-base-project/internal/adapters/http/middleware:
     config:
-      template: matryer
+      template-data:
+        unroll-variadic: false
     interfaces:
       Logger:
   github.com/kadirdeniz/golang-base-project/internal/adapters/http/problem:
     config:
-      template: matryer
+      template-data:
+        unroll-variadic: false
     interfaces:
       Logger:
   github.com/kadirdeniz/golang-base-project/internal/adapters/http/todo:

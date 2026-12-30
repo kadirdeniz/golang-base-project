@@ -4,71 +4,96 @@ import (
 	nethttp "net/http"
 	"net/http/httptest"
 	"strings"
+	"testing"
 
 	"github.com/gofiber/fiber/v3"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/require"
 
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/middleware"
 )
 
-var _ = Describe("RequireJSON", func() {
-	serve := func(req *nethttp.Request) *nethttp.Response {
-		GinkgoHelper()
+func serveRequireJSON(t *testing.T, req *nethttp.Request) reply {
+	t.Helper()
 
-		app := fiber.New()
-		app.Use(middleware.RequireJSON())
-		app.All("/todos", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusNoContent) })
+	app := fiber.New()
+	app.Use(middleware.RequireJSON())
+	app.All("/todos", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusNoContent) })
 
-		resp, err := app.Test(req)
-		Expect(err).NotTo(HaveOccurred())
-		DeferCleanup(resp.Body.Close)
+	return send(t, app, req)
+}
 
-		return resp
-	}
+func TestRequireJSON(t *testing.T) {
+	t.Parallel()
 
-	DescribeTable("passes a JSON body",
-		func(ctx SpecContext, contentType string) {
-			req := httptest.NewRequestWithContext(ctx, nethttp.MethodPost, "/todos", strings.NewReader(`{"title":"Buy milk"}`))
-			req.Header.Set(fiber.HeaderContentType, contentType)
+	t.Run("passes a JSON body", func(t *testing.T) {
+		t.Parallel()
 
-			Expect(serve(req)).To(HaveHTTPStatus(nethttp.StatusNoContent))
-		},
-		Entry(nil, "application/json"),
-		Entry(nil, "application/json; charset=utf-8"),
-	)
+		for _, contentType := range []string{"application/json", "application/json; charset=utf-8"} {
+			t.Run(contentType, func(t *testing.T) {
+				t.Parallel()
 
-	DescribeTable("answers 415 to a body of another media type",
-		func(ctx SpecContext, body, contentType string) {
-			req := httptest.NewRequestWithContext(ctx, nethttp.MethodPost, "/todos", strings.NewReader(body))
-			if contentType != "" {
+				req := httptest.NewRequestWithContext(t.Context(), nethttp.MethodPost, "/todos", strings.NewReader(`{"title":"Buy milk"}`))
 				req.Header.Set(fiber.HeaderContentType, contentType)
-			}
 
-			Expect(serve(req)).To(HaveHTTPStatus(nethttp.StatusUnsupportedMediaType))
-		},
-		Entry("text", `Buy milk`, fiber.MIMETextPlain),
-		Entry("a form", `title=Buy+milk`, fiber.MIMEApplicationForm),
-		Entry("a multipart form",
-			"--b\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nBuy milk\r\n--b--\r\n",
-			fiber.MIMEMultipartForm+"; boundary=b"),
-		Entry("XML", `<CreateRequest><title>Buy milk</title></CreateRequest>`, fiber.MIMEApplicationXML),
-		Entry("no Content-Type", `{"title":"Buy milk"}`, ""),
-	)
+				require.Equal(t, nethttp.StatusNoContent, serveRequireJSON(t, req).StatusCode)
+			})
+		}
+	})
 
-	It("answers 415 to a chunked body without a Content-Type", func(ctx SpecContext) {
-		req := httptest.NewRequestWithContext(ctx, nethttp.MethodPost, "/todos", strings.NewReader(`{"title":"Buy milk"}`))
+	t.Run("answers 415 to a body of another media type", func(t *testing.T) {
+		t.Parallel()
+
+		tests := []struct {
+			name        string
+			body        string
+			contentType string
+		}{
+			{name: "text", body: `Buy milk`, contentType: fiber.MIMETextPlain},
+			{name: "a form", body: `title=Buy+milk`, contentType: fiber.MIMEApplicationForm},
+			{
+				name:        "a multipart form",
+				body:        "--b\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nBuy milk\r\n--b--\r\n",
+				contentType: fiber.MIMEMultipartForm + "; boundary=b",
+			},
+			{name: "XML", body: `<CreateRequest><title>Buy milk</title></CreateRequest>`, contentType: fiber.MIMEApplicationXML},
+			{name: "no Content-Type", body: `{"title":"Buy milk"}`, contentType: ""},
+		}
+
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				t.Parallel()
+
+				req := httptest.NewRequestWithContext(t.Context(), nethttp.MethodPost, "/todos", strings.NewReader(tt.body))
+				if tt.contentType != "" {
+					req.Header.Set(fiber.HeaderContentType, tt.contentType)
+				}
+
+				require.Equal(t, nethttp.StatusUnsupportedMediaType, serveRequireJSON(t, req).StatusCode)
+			})
+		}
+	})
+
+	t.Run("answers 415 to a chunked body without a Content-Type", func(t *testing.T) {
+		t.Parallel()
+
+		req := httptest.NewRequestWithContext(t.Context(), nethttp.MethodPost, "/todos", strings.NewReader(`{"title":"Buy milk"}`))
 		req.ContentLength = -1
 		req.TransferEncoding = []string{"chunked"}
 
-		Expect(serve(req)).To(HaveHTTPStatus(nethttp.StatusUnsupportedMediaType))
+		require.Equal(t, nethttp.StatusUnsupportedMediaType, serveRequireJSON(t, req).StatusCode)
 	})
 
-	DescribeTable("passes a request without a body or a Content-Type",
-		func(ctx SpecContext, method string) {
-			Expect(serve(httptest.NewRequestWithContext(ctx, method, "/todos", nil))).To(HaveHTTPStatus(nethttp.StatusNoContent))
-		},
-		Entry(nil, nethttp.MethodGet),
-		Entry(nil, nethttp.MethodPost),
-	)
-})
+	t.Run("passes a request without a body or a Content-Type", func(t *testing.T) {
+		t.Parallel()
+
+		for _, method := range []string{nethttp.MethodGet, nethttp.MethodPost} {
+			t.Run(method, func(t *testing.T) {
+				t.Parallel()
+
+				req := httptest.NewRequestWithContext(t.Context(), method, "/todos", nil)
+
+				require.Equal(t, nethttp.StatusNoContent, serveRequireJSON(t, req).StatusCode)
+			})
+		}
+	})
+}
