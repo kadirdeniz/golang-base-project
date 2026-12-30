@@ -3,6 +3,7 @@ package http
 import (
 	"context"
 	"encoding/json/v2"
+	"sync"
 
 	"github.com/gofiber/contrib/v3/swaggerui"
 	"github.com/gofiber/fiber/v3"
@@ -15,6 +16,8 @@ import (
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/validation"
 	"github.com/kadirdeniz/golang-base-project/internal/config"
 )
+
+var swaggerDoc = sync.OnceValue(api.SwaggerInfo.ReadDoc)
 
 type Router interface {
 	Register(router fiber.Router)
@@ -64,7 +67,7 @@ func NewServer(cfg config.API, logger Logger, db Pinger, routers ...Router) *fib
 
 	if cfg.SwaggerEnabled {
 		app.Use(swaggerui.New(swaggerui.Config{
-			FileContent: []byte(api.SwaggerInfo.ReadDoc()),
+			FileContent: []byte(swaggerDoc()),
 			Path:        "swagger",
 			Title:       "Golang Base Project API",
 		}))

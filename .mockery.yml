@@ -9,9 +9,11 @@ packages:
       TodoRepository:
   github.com/kadirdeniz/golang-base-project/internal/adapters/http:
     config:
-      template: matryer
+      template-data:
+        unroll-variadic: false
     interfaces:
       Logger:
+      Pinger:
   github.com/kadirdeniz/golang-base-project/internal/adapters/http/middleware:
     config:
       template-data:
@@ -25,7 +27,5 @@ packages:
     interfaces:
       Logger:
   github.com/kadirdeniz/golang-base-project/internal/adapters/http/todo:
-    config:
-      template: matryer
     interfaces:
       Service:

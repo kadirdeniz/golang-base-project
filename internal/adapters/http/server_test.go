@@ -1,29 +1,23 @@
 package http_test
 
 import (
-	"context"
 	"errors"
+	"io"
 	nethttp "net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http"
 	"github.com/kadirdeniz/golang-base-project/internal/config"
 	httpmocks "github.com/kadirdeniz/golang-base-project/test/mocks/adapters/http"
 )
-
-type pinger struct {
-	err error
-}
-
-func (p pinger) Ping(context.Context) error {
-	return p.err
-}
 
 type pingRouter struct{}
 
@@ -54,73 +48,117 @@ func (f routerFunc) Register(router fiber.Router) {
 	f(router)
 }
 
-var _ = Describe("Server", func() {
-	var logger *httpmocks.Logger
+type reply struct {
+	StatusCode int
+	Header     nethttp.Header
+	Body       string
+}
 
-	BeforeEach(func() {
-		logger = &httpmocks.Logger{
-			InfoFunc:  func(context.Context, string, ...any) {},
-			ErrorFunc: func(context.Context, string, ...any) {},
-		}
+func send(t *testing.T, app *fiber.App, req *nethttp.Request) reply {
+	t.Helper()
+
+	resp, err := app.Test(req, fiber.TestConfig{Timeout: 10 * time.Second})
+	require.NoError(t, err)
+
+	content, readErr := io.ReadAll(resp.Body)
+	require.NoError(t, readErr)
+	require.NoError(t, resp.Body.Close())
+
+	return reply{StatusCode: resp.StatusCode, Header: resp.Header, Body: string(content)}
+}
+
+func get(t *testing.T, cfg config.API, logger *httpmocks.Logger, db *httpmocks.Pinger, path string, routers ...http.Router) reply {
+	t.Helper()
+
+	req := httptest.NewRequestWithContext(t.Context(), nethttp.MethodGet, path, nil)
+
+	return send(t, http.NewServer(cfg, logger, db, routers...), req)
+}
+
+func withPath(path string) any {
+	return mock.MatchedBy(func(args []any) bool {
+		return slices.Contains(args, any(path))
+	})
+}
+
+func requestLogger(t *testing.T, path string) *httpmocks.Logger {
+	t.Helper()
+
+	logger := httpmocks.NewLogger(t)
+	logger.EXPECT().Info(mock.Anything, "Request handled", withPath(path)).Once()
+
+	return logger
+}
+
+func TestNewServer(t *testing.T) {
+	t.Parallel()
+
+	t.Run("is alive", func(t *testing.T) {
+		t.Parallel()
+
+		resp := get(t, config.API{}, httpmocks.NewLogger(t), httpmocks.NewPinger(t), "/livez")
+
+		require.Equal(t, nethttp.StatusOK, resp.StatusCode)
+		require.Equal(t, "OK", resp.Body)
 	})
 
-	get := func(ctx SpecContext, cfg config.API, db http.Pinger, path string, routers ...http.Router) *nethttp.Response {
-		GinkgoHelper()
+	t.Run("is ready while the database answers", func(t *testing.T) {
+		t.Parallel()
 
-		req := httptest.NewRequestWithContext(ctx, nethttp.MethodGet, path, nil)
-		resp, err := http.NewServer(cfg, logger, db, routers...).Test(req)
-		Expect(err).NotTo(HaveOccurred())
-		DeferCleanup(resp.Body.Close)
+		db := httpmocks.NewPinger(t)
+		db.EXPECT().Ping(mock.Anything).Return(nil).Once()
 
-		return resp
-	}
+		resp := get(t, config.API{}, httpmocks.NewLogger(t), db, "/readyz")
 
-	It("is alive", func(ctx SpecContext) {
-		resp := get(ctx, config.API{}, pinger{}, "/livez")
-
-		Expect(resp).To(HaveHTTPStatus(nethttp.StatusOK))
-		Expect(resp).To(HaveHTTPBody("OK"))
+		require.Equal(t, nethttp.StatusOK, resp.StatusCode)
+		require.Equal(t, "OK", resp.Body)
 	})
 
-	It("is ready while the database answers", func(ctx SpecContext) {
-		resp := get(ctx, config.API{}, pinger{}, "/readyz")
+	t.Run("is not ready while the database does not answer", func(t *testing.T) {
+		t.Parallel()
 
-		Expect(resp).To(HaveHTTPStatus(nethttp.StatusOK))
-		Expect(resp).To(HaveHTTPBody("OK"))
+		db := httpmocks.NewPinger(t)
+		db.EXPECT().Ping(mock.Anything).Return(errors.New("connection refused")).Once()
+
+		resp := get(t, config.API{}, httpmocks.NewLogger(t), db, "/readyz")
+
+		require.Equal(t, nethttp.StatusServiceUnavailable, resp.StatusCode)
 	})
 
-	It("is not ready while the database does not answer", func(ctx SpecContext) {
-		resp := get(ctx, config.API{}, pinger{err: errors.New("connection refused")}, "/readyz")
+	t.Run("mounts every router under /api/v1", func(t *testing.T) {
+		t.Parallel()
 
-		Expect(resp).To(HaveHTTPStatus(nethttp.StatusServiceUnavailable))
+		resp := get(t, config.API{}, requestLogger(t, "/api/v1/ping"), httpmocks.NewPinger(t), "/api/v1/ping", pingRouter{})
+
+		require.Equal(t, nethttp.StatusOK, resp.StatusCode)
+		require.Equal(t, "pong", resp.Body)
 	})
 
-	It("mounts every router under /api/v1", func(ctx SpecContext) {
-		resp := get(ctx, config.API{}, pinger{}, "/api/v1/ping", pingRouter{})
+	t.Run("answers an unknown path with 404 problem details", func(t *testing.T) {
+		t.Parallel()
 
-		Expect(resp).To(HaveHTTPStatus(nethttp.StatusOK))
-		Expect(resp).To(HaveHTTPBody("pong"))
+		resp := get(t, config.API{}, requestLogger(t, "/api/v1/missing"), httpmocks.NewPinger(t), "/api/v1/missing", pingRouter{})
+
+		require.Equal(t, nethttp.StatusNotFound, resp.StatusCode)
+		require.Equal(t, "application/problem+json", resp.Header.Get(fiber.HeaderContentType))
+		require.JSONEq(t, `{"type":"about:blank","title":"Not Found","status":404,"requestId":"`+resp.Header.Get(fiber.HeaderXRequestID)+`"}`, resp.Body)
 	})
 
-	It("answers an unknown path with 404 problem details", func(ctx SpecContext) {
-		resp := get(ctx, config.API{}, pinger{}, "/api/v1/missing", pingRouter{})
+	t.Run("middleware", func(t *testing.T) {
+		t.Parallel()
 
-		Expect(resp).To(HaveHTTPStatus(nethttp.StatusNotFound))
-		Expect(resp).To(HaveHTTPHeaderWithValue(fiber.HeaderContentType, "application/problem+json"))
-		Expect(resp).To(HaveHTTPBody(MatchJSON(`{"type":"about:blank","title":"Not Found","status":404,"requestId":"` + resp.Header.Get(fiber.HeaderXRequestID) + `"}`)))
-	})
-
-	Describe("middleware", func() {
 		cfg := config.API{RequestTimeout: 5 * time.Second}
 
-		It("gives every request a deadline within the request timeout", func(ctx SpecContext) {
+		t.Run("gives every request a deadline within the request timeout", func(t *testing.T) {
+			t.Parallel()
+
 			var (
 				deadline time.Time
 				ok       bool
 				now      time.Time
 			)
 
-			resp := get(ctx, cfg, pinger{}, "/api/v1/deadline", routerFunc(func(router fiber.Router) {
+			resp := get(t, cfg, requestLogger(t, "/api/v1/deadline"), httpmocks.NewPinger(t), "/api/v1/deadline", routerFunc(func(router fiber.Router) {
 				router.Get("/deadline", func(c fiber.Ctx) error {
 					now = time.Now()
 					deadline, ok = c.Context().Deadline()
@@ -128,38 +166,46 @@ var _ = Describe("Server", func() {
 				})
 			}))
 
-			Expect(resp).To(HaveHTTPStatus(nethttp.StatusNoContent))
-			Expect(ok).To(BeTrue())
-			Expect(deadline).To(BeTemporally(">", now))
-			Expect(deadline).To(BeTemporally("<=", now.Add(5*time.Second)))
+			require.Equal(t, nethttp.StatusNoContent, resp.StatusCode)
+			require.True(t, ok)
+			require.Greater(t, deadline, now)
+			require.LessOrEqual(t, deadline, now.Add(5*time.Second))
 		})
 
-		It("adds the security headers", func(ctx SpecContext) {
-			resp := get(ctx, cfg, pinger{}, "/api/v1/ping", pingRouter{})
+		t.Run("adds the security headers", func(t *testing.T) {
+			t.Parallel()
 
-			Expect(resp).To(HaveHTTPHeaderWithValue(fiber.HeaderXFrameOptions, "DENY"))
+			resp := get(t, cfg, requestLogger(t, "/api/v1/ping"), httpmocks.NewPinger(t), "/api/v1/ping", pingRouter{})
+
+			require.Equal(t, "DENY", resp.Header.Get(fiber.HeaderXFrameOptions))
 		})
 
-		It("answers a panic with 500 problem details and logs it once", func(ctx SpecContext) {
-			resp := get(ctx, cfg, pinger{}, "/api/v1/panic", routerFunc(func(router fiber.Router) {
+		t.Run("answers a panic with 500 problem details and logs it once", func(t *testing.T) {
+			t.Parallel()
+
+			logger := httpmocks.NewLogger(t)
+			logger.EXPECT().Error(mock.Anything, "Panic recovered", withPath("/api/v1/panic")).Once()
+
+			resp := get(t, cfg, logger, httpmocks.NewPinger(t), "/api/v1/panic", routerFunc(func(router fiber.Router) {
 				router.Get("/panic", func(fiber.Ctx) error { panic("secret detail") })
 			}))
 
-			Expect(resp).To(HaveHTTPStatus(nethttp.StatusInternalServerError))
-			Expect(resp).To(HaveHTTPHeaderWithValue(fiber.HeaderContentType, "application/problem+json"))
-			Expect(resp).To(HaveHTTPBody(MatchJSON(`{"type":"/problems/internal-error","title":"Something went wrong.","status":500,"requestId":"` + resp.Header.Get(fiber.HeaderXRequestID) + `"}`)))
-			Expect(logger.ErrorCalls()).To(HaveExactElements(HaveField("Msg", "Panic recovered")))
+			require.Equal(t, nethttp.StatusInternalServerError, resp.StatusCode)
+			require.Equal(t, "application/problem+json", resp.Header.Get(fiber.HeaderContentType))
+			require.JSONEq(t, `{"type":"/problems/internal-error","title":"Something went wrong.","status":500,"requestId":"`+resp.Header.Get(fiber.HeaderXRequestID)+`"}`, resp.Body)
 		})
 
-		It("logs every request once", func(ctx SpecContext) {
-			get(ctx, cfg, pinger{}, "/api/v1/ping", pingRouter{})
+		t.Run("logs every request once", func(t *testing.T) {
+			t.Parallel()
 
-			Expect(logger.InfoCalls()).To(HaveExactElements(HaveField("Msg", "Request handled")))
+			get(t, cfg, requestLogger(t, "/api/v1/ping"), httpmocks.NewPinger(t), "/api/v1/ping", pingRouter{})
 		})
 	})
 
-	It("encodes responses with encoding/json/v2, which writes an empty list as []", func(ctx SpecContext) {
-		resp := get(ctx, config.API{}, pinger{}, "/api/v1/list", routerFunc(func(router fiber.Router) {
+	t.Run("encodes responses with encoding/json/v2, which writes an empty list as []", func(t *testing.T) {
+		t.Parallel()
+
+		resp := get(t, config.API{}, requestLogger(t, "/api/v1/list"), httpmocks.NewPinger(t), "/api/v1/list", routerFunc(func(router fiber.Router) {
 			router.Get("/list", func(c fiber.Ctx) error {
 				return c.JSON(struct {
 					Items []string `json:"items"`
@@ -167,75 +213,93 @@ var _ = Describe("Server", func() {
 			})
 		}))
 
-		Expect(resp).To(HaveHTTPBody(MatchJSON(`{"items":[]}`)))
+		require.JSONEq(t, `{"items":[]}`, resp.Body)
 	})
 
-	Describe("body limit", func() {
-		post := func(ctx SpecContext, title string) *nethttp.Response {
-			GinkgoHelper()
+	t.Run("body limit", func(t *testing.T) {
+		t.Parallel()
 
-			req := httptest.NewRequestWithContext(ctx, nethttp.MethodPost, "/api/v1/bind", strings.NewReader(`{"title":"`+title+`"}`))
+		post := func(t *testing.T, title string) reply {
+			t.Helper()
+
+			req := httptest.NewRequestWithContext(t.Context(), nethttp.MethodPost, "/api/v1/bind", strings.NewReader(`{"title":"`+title+`"}`))
 			req.Header.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
 			req.Header.Set(fiber.HeaderXRequestID, "test-request-id")
 
-			resp, err := http.NewServer(config.API{}, logger, pinger{}, bindRouter{}).Test(req)
-			Expect(err).NotTo(HaveOccurred())
-			DeferCleanup(resp.Body.Close)
-
-			return resp
+			return send(t, http.NewServer(config.API{}, requestLogger(t, "/api/v1/bind"), httpmocks.NewPinger(t), bindRouter{}), req)
 		}
 
-		It("answers a body over 1 MiB with 413 problem details", func(ctx SpecContext) {
-			resp := post(ctx, strings.Repeat("a", 2<<20))
+		t.Run("answers a body over 1 MiB with 413 problem details", func(t *testing.T) {
+			t.Parallel()
 
-			Expect(resp).To(HaveHTTPStatus(nethttp.StatusRequestEntityTooLarge))
-			Expect(resp).To(HaveHTTPHeaderWithValue(fiber.HeaderContentType, "application/problem+json"))
-			Expect(resp).To(HaveHTTPBody(MatchJSON(`{"type":"about:blank","title":"Request Entity Too Large","status":413,"requestId":"test-request-id"}`)))
+			resp := post(t, strings.Repeat("a", 2<<20))
+
+			require.Equal(t, nethttp.StatusRequestEntityTooLarge, resp.StatusCode)
+			require.Equal(t, "application/problem+json", resp.Header.Get(fiber.HeaderContentType))
+			require.JSONEq(t, `{"type":"about:blank","title":"Request Entity Too Large","status":413,"requestId":"test-request-id"}`, resp.Body)
 		})
 
-		It("binds a body just under 1 MiB", func(ctx SpecContext) {
-			resp := post(ctx, strings.Repeat("a", 1<<20-len(`{"title":""}`)-1))
+		t.Run("binds a body just under 1 MiB", func(t *testing.T) {
+			t.Parallel()
 
-			Expect(resp).To(HaveHTTPStatus(nethttp.StatusNoContent))
+			resp := post(t, strings.Repeat("a", 1<<20-len(`{"title":""}`)-1))
+
+			require.Equal(t, nethttp.StatusNoContent, resp.StatusCode)
 		})
 	})
 
-	It("applies the timeouts and the body limit", func() {
+	t.Run("applies the timeouts and the body limit", func(t *testing.T) {
+		t.Parallel()
+
 		cfg := config.API{ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 2 * time.Minute}
 
-		Expect(http.NewServer(cfg, logger, pinger{}).Config()).To(SatisfyAll(
-			HaveField("ReadTimeout", 10*time.Second),
-			HaveField("WriteTimeout", 15*time.Second),
-			HaveField("IdleTimeout", 2*time.Minute),
-			HaveField("BodyLimit", 1<<20),
-		))
+		got := http.NewServer(cfg, httpmocks.NewLogger(t), httpmocks.NewPinger(t)).Config()
+
+		require.Equal(t, 10*time.Second, got.ReadTimeout)
+		require.Equal(t, 15*time.Second, got.WriteTimeout)
+		require.Equal(t, 2*time.Minute, got.IdleTimeout)
+		require.Equal(t, 1<<20, got.BodyLimit)
 	})
 
-	When("Swagger is enabled", func() {
+	t.Run("Swagger is enabled", func(t *testing.T) {
+		t.Parallel()
+
 		cfg := config.API{SwaggerEnabled: true}
 
-		It("serves the UI", func(ctx SpecContext) {
-			resp := get(ctx, cfg, pinger{}, "/swagger")
+		t.Run("serves the UI", func(t *testing.T) {
+			t.Parallel()
 
-			Expect(resp).To(HaveHTTPStatus(nethttp.StatusOK))
-			Expect(resp).To(HaveHTTPHeaderWithValue(fiber.HeaderContentType, ContainSubstring("text/html")))
+			resp := get(t, cfg, requestLogger(t, "/swagger"), httpmocks.NewPinger(t), "/swagger")
+
+			require.Equal(t, nethttp.StatusOK, resp.StatusCode)
+			require.Contains(t, resp.Header.Get(fiber.HeaderContentType), "text/html")
 		})
 
-		It("serves the OpenAPI document", func(ctx SpecContext) {
-			resp := get(ctx, cfg, pinger{}, "/swagger.json")
+		t.Run("serves the OpenAPI document", func(t *testing.T) {
+			t.Parallel()
 
-			Expect(resp).To(HaveHTTPStatus(nethttp.StatusOK))
-			Expect(resp).To(HaveHTTPBody(ContainSubstring(`"openapi": "3.1.0"`)))
+			resp := get(t, cfg, requestLogger(t, "/swagger.json"), httpmocks.NewPinger(t), "/swagger.json")
+
+			require.Equal(t, nethttp.StatusOK, resp.StatusCode)
+			require.Contains(t, resp.Body, `"openapi": "3.1.0"`)
 		})
 	})
 
-	When("Swagger is disabled", func() {
-		DescribeTable("does not serve it",
-			func(ctx SpecContext, path string) {
-				Expect(get(ctx, config.API{}, pinger{}, path)).To(HaveHTTPStatus(nethttp.StatusNotFound))
-			},
-			Entry(nil, "/swagger"),
-			Entry(nil, "/swagger.json"),
-		)
+	t.Run("Swagger is disabled", func(t *testing.T) {
+		t.Parallel()
+
+		t.Run("does not serve it", func(t *testing.T) {
+			t.Parallel()
+
+			for _, path := range []string{"/swagger", "/swagger.json"} {
+				t.Run(path, func(t *testing.T) {
+					t.Parallel()
+
+					resp := get(t, config.API{}, requestLogger(t, path), httpmocks.NewPinger(t), path)
+
+					require.Equal(t, nethttp.StatusNotFound, resp.StatusCode)
+				})
+			}
+		})
 	})
-})
+}
