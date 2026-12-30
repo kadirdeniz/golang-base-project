@@ -50,14 +50,14 @@ This record is the contract for every list endpoint under `/api/v1`, and for eve
   - only the sort's own value, named like the member: `createdAt` (RFC 3339 with the stored fraction of a second) for the two `createdAt` sorts, `title` for the two `title` sorts.
   - Example: `{"v":1,"sort":"-createdAt","completed":true,"id":"01940000-0000-7000-8000-00000000abcd","createdAt":"2026-12-27T10:00:00.123456Z"}`.
 - It is marshalled with json/v2 and encoded as base64url without padding (`base64.RawURLEncoding`), so it goes into a query string without escaping. It is decoded with unknown members rejected.
-- It is neither encrypted nor signed. It carries nothing secret and never grants access: every request checks access again, and once resources have owners, the user is never part of a cursor.
+- It is neither encrypted nor signed. It never grants access: every request checks access again, and once resources have owners, the user is never part of a cursor. It carries the last item's sort value in clear: base64 is not encryption, so a column whose values must not appear in URLs, proxy logs or browser history is not sortable without sealing the cursor.
 - A cursor is the parameter error `{"parameter": "cursor", "code": "invalid"}` when:
   - it is empty, or is not base64url without padding;
   - it does not decode into the cursor's layout: it is not JSON, has an unknown member, or a member of the wrong type;
   - its version is not 1, or it has none;
   - its `id` is not a canonical lower-case UUID;
   - its `sort` is not one of the endpoint's sorts;
-  - it lacks its sort's value: no `createdAt` for a `createdAt` sort, an empty or absent `title` for a `title` sort.
+  - it lacks its sort's value: no `createdAt` for a `createdAt` sort, an empty or absent `title` for a `title` sort; its `title` has a control character.
 - A cursor that passes these checks but whose sort or filters differ from the request's is a 400 `/problems/invalid-cursor`, title `The cursor is not valid for this request.`, with no `errors` member. The comparison is strict: an absent `sort` means the default (`-createdAt`), an absent filter means no filter, and both must equal the cursor's. A cursor issued for `?sort=title` and sent without `sort` is therefore `invalid-cursor`, and so is a cursor issued for `?completed=true` and sent without `completed`.
 
 ### Query and path parameters
@@ -121,6 +121,7 @@ The todo list is the example to copy. Each layer keeps to its own part.
     - `Err()` returns the recorded errors as `params.Errors`, or `nil`.
   - An endpoint without query parameters calls `params.Read(c)` with no names and returns `Err()` before it binds a body.
   - `dto.go` maps each wire sort to the core's sort type and each filter value to its Go value with a map, and holds the cursor's payload struct, with `omitzero` on the filters and the sort values. The struct has two checks: `valid()` right after decoding (the parameter error rules above), and `matches(sort, filters)` against the request.
+  - `valid()` holds each sort value to its column's transport rules (0010), so a hand-edited cursor never reaches PostgreSQL with a value it rejects.
   - `params.DecodeCursor` and `params.EncodeCursor` do the base64url and JSON work. A mismatch returns `params.ErrCursorMismatch`, which the problem mapper answers as `invalid-cursor`.
   - The response DTO is below. `Items` is built with `make([]Response, 0, n)`, so it is never `null`.
 
@@ -143,7 +144,7 @@ The todo list is the example to copy. Each layer keeps to its own part.
   - It returns an error, and never panics, for a limit below 1 or an unknown sort.
   - `pgx.ErrNoRows` (get, update) and zero affected rows (delete) become `ports.ErrNotFound`.
 - **Tests** (0016):
-  - One HTTP test file per endpoint. The list's covers the limit's default, lowering and rejection; each sort and an invalid one; each filter; unknown, empty and repeated parameters; every malformed cursor above; a cursor for another sort and for another filter; `nextCursor` present and `null`; and the next request accepting a returned cursor.
+  - One HTTP test file per endpoint. The list's covers the limit's default, lowering and rejection; each sort and an invalid one; each filter; unknown, empty and repeated parameters; every malformed cursor above; a cursor for another sort and for another filter; `nextCursor` present and `null`; and the next request accepting a returned cursor. Every endpoint's test file has the row `"rejects a query parameter it does not define"`, because the unknown-parameter rule lives in each handler.
   - The repository's integration tests page through every sort across several pages, with ties on the sort value, and compare the result with an `ORDER BY ... , id` oracle, so no row is skipped or repeated.
 
 ## Why
@@ -157,7 +158,7 @@ The todo list is the example to copy. Each layer keeps to its own part.
 - **The collation on the column:** the index, `ORDER BY` and the row comparison must use the same order, or pages skip and repeat items. Setting the collation on the column makes all three agree in every environment. Measured on `postgres:18-alpine`: the default collation gives `Zebra < apple < banana < istanbul < Çay < İzmir < ılık`; `und-x-icu` gives `apple < banana < Çay < istanbul < İzmir < ılık < Zebra` (0012).
 - **The strict cursor:** AIP-158 asks for an error when a request's arguments differ from those the page token was issued for. Otherwise a cursor for one sort or filter silently returns a page of another, which the design forbids. Strict now can be relaxed later without breaking clients; the reverse would break them.
 - **The cursor's content:** the version lets the layout change later. The sort and the filters make the strict check possible. Only the sort's own value keeps the cursor short and decodes back to exactly the position the repository returned. A cursor without its sort's value would page from a zero value and silently return a wrong page, and an id that is not a UUID would reach PostgreSQL's `uuid` column and answer 500, so both are `invalid`. Base64url without padding is URL-safe, so `nextCursor` goes into the next request as it is.
-- **No encryption:** the research suggested sealing the cursor with AES-GCM, but the cursor carries nothing secret and grants nothing: a hand-edited cursor can only ask for a page the caller may see anyway. A key would add configuration and rotation for no gain.
+- **No encryption:** the research suggested sealing the cursor with AES-GCM, but the cursor grants nothing and carries only a sort value of a column that is sortable because it may appear in a URL (base64 is not encryption): a hand-edited cursor can only ask for a page the caller may see anyway. A key would add configuration and rotation for no gain.
 - **Parameter errors:** a body that parses but fails validation is a 422 (0009); an invalid query or path parameter is a 400 (Azure: "DO validate all query parameter and request header values and fail the operation with 400-Bad Request"). An unknown parameter is an error so that a typo such as `?complted=true` does not silently return every todo (Azure: "DO return an error if the client specifies any parameter not supported by the service"); endpoints without parameters follow the same rule, so the rule has no exceptions. An empty or repeated value is `invalid` so that the server never guesses what the client meant. One error per parameter, sorted by name, makes every answer deterministic.
 - **Canonical path ids:** only the hyphenated form, the one the API returns, is accepted. UUIDs are case-insensitive on input (RFC 9562), so the case is ignored, and the id is passed on in the lower case the database returns. A value that is not a UUID would reach PostgreSQL's `uuid` column and answer 500. It is the client's mistake, so it is a parameter error like any other, not the 404 the research suggested.
 - **The order of checks:** the parameters name the resource and are cheap to check, so a body is read only for a valid target, and a client fixes its URL first. `RequireJSON` stays group middleware, the one place for the media-type rule; a media-type check in every handler would cost a check per route for little gain. The cost: a request with both a wrong media type and a bad parameter gets 415, not 400.
