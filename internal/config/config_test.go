@@ -2,13 +2,12 @@ package config_test
 
 import (
 	"maps"
-	"os"
 	"slices"
 	"strconv"
+	"testing"
 	"time"
 
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/zap/zapcore"
 
 	"github.com/kadirdeniz/golang-base-project/internal/config"
@@ -33,27 +32,22 @@ var validEnv = map[string]string{
 	"LOG_FORMAT":           "json",
 }
 
-func setValidEnv() {
-	GinkgoHelper()
-
-	for key, value := range validEnv {
-		GinkgoT().Setenv(key, value)
-	}
+func environmentWith(overrides map[string]string) map[string]string {
+	environment := maps.Clone(validEnv)
+	maps.Copy(environment, overrides)
+	return environment
 }
 
-func variableEntries() []TableEntry {
-	var entries []TableEntry
-	for _, key := range slices.Sorted(maps.Keys(validEnv)) {
-		entries = append(entries, Entry(nil, key))
-	}
-	return entries
-}
+func TestParse(t *testing.T) {
+	t.Parallel()
 
-var _ = Describe("Load", func() {
-	BeforeEach(setValidEnv)
+	t.Run("reads every variable", func(t *testing.T) {
+		t.Parallel()
 
-	It("reads every variable", func() {
-		Expect(config.Load()).To(Equal(config.Config{
+		got, err := config.Parse(environmentWith(nil))
+
+		require.NoError(t, err)
+		require.Equal(t, config.Config{
 			API: config.API{
 				Port:           8080,
 				SwaggerEnabled: true,
@@ -73,88 +67,122 @@ var _ = Describe("Load", func() {
 				StatementTimeout: 15 * time.Second,
 			},
 			Log: config.Log{Level: zapcore.DebugLevel, Format: "json"},
-		}))
+		}, got)
 	})
 
-	It("rejects an unknown log level", func() {
-		GinkgoT().Setenv("LOG_LEVEL", "loud")
+	t.Run("rejects an unknown log level", func(t *testing.T) {
+		t.Parallel()
 
-		_, err := config.Load()
-		Expect(err).To(MatchError(ContainSubstring(strconv.Quote("loud"))))
+		_, err := config.Parse(environmentWith(map[string]string{"LOG_LEVEL": "loud"}))
+
+		require.ErrorContains(t, err, strconv.Quote("loud"))
 	})
 
-	DescribeTable("names a variable that is not set",
-		func(key string) {
-			Expect(os.Unsetenv(key)).To(Succeed())
+	t.Run("names a variable that is not set", func(t *testing.T) {
+		t.Parallel()
 
-			_, err := config.Load()
-			Expect(err).To(MatchError(ContainSubstring(key)))
-		},
-		variableEntries(),
-	)
+		for _, key := range slices.Sorted(maps.Keys(validEnv)) {
+			t.Run(key, func(t *testing.T) {
+				t.Parallel()
 
-	DescribeTable("names a variable that is empty",
-		func(key string) {
-			GinkgoT().Setenv(key, "")
+				environment := maps.Clone(validEnv)
+				delete(environment, key)
 
-			_, err := config.Load()
-			Expect(err).To(MatchError(ContainSubstring(key)))
-		},
-		variableEntries(),
-	)
+				_, err := config.Parse(environment)
 
-	DescribeTable("rejects an invalid port",
-		func(key, value string) {
-			GinkgoT().Setenv(key, value)
-
-			_, err := config.Load()
-			Expect(err).To(MatchError(ContainSubstring(strconv.Quote(value))))
-		},
-		Entry(nil, "API_PORT", "http"),
-		Entry(nil, "API_PORT", "-1"),
-		Entry(nil, "API_PORT", "65536"),
-		Entry(nil, "DB_PORT", "http"),
-		Entry(nil, "DB_PORT", "-1"),
-		Entry(nil, "DB_PORT", "65536"),
-	)
-
-	DescribeTable("rejects an invalid timeout",
-		func(key string) {
-			GinkgoT().Setenv(key, "soon")
-
-			_, err := config.Load()
-			Expect(err).To(MatchError(ContainSubstring(strconv.Quote("soon"))))
-		},
-		Entry(nil, "API_READ_TIMEOUT"),
-		Entry(nil, "API_WRITE_TIMEOUT"),
-		Entry(nil, "API_IDLE_TIMEOUT"),
-		Entry(nil, "API_REQUEST_TIMEOUT"),
-		Entry(nil, "DB_STATEMENT_TIMEOUT"),
-	)
-
-	DescribeTable("names a timeout that cannot be applied",
-		func(key, value string) {
-			GinkgoT().Setenv(key, value)
-
-			_, err := config.Load()
-			Expect(err).To(MatchError(ContainSubstring(key)))
-		},
-		Entry(nil, "API_REQUEST_TIMEOUT", "0s"),
-		Entry(nil, "API_REQUEST_TIMEOUT", "-1s"),
-		Entry(nil, "DB_STATEMENT_TIMEOUT", "0s"),
-		Entry(nil, "DB_STATEMENT_TIMEOUT", "999us"),
-	)
-
-	It("accepts a statement timeout of 1ms", func() {
-		GinkgoT().Setenv("DB_STATEMENT_TIMEOUT", "1ms")
-
-		Expect(config.Load()).To(HaveField("DB.StatementTimeout", time.Millisecond))
+				require.ErrorContains(t, err, key)
+			})
+		}
 	})
 
-	It("rejects a connection limit that is not a number", func() {
-		GinkgoT().Setenv("DB_MAX_CONNS", "many")
+	t.Run("names a variable that is empty", func(t *testing.T) {
+		t.Parallel()
 
-		_, err := config.Load()
-		Expect(err).To(MatchError(ContainSubstring(strconv.Quote("many"))))
+		for _, key := range slices.Sorted(maps.Keys(validEnv)) {
+			t.Run(key, func(t *testing.T) {
+				t.Parallel()
+
+				_, err := config.Parse(environmentWith(map[string]string{key: ""}))
+
+				require.ErrorContains(t, err, key)
+			})
+		}
 	})
-})
+
+	t.Run("rejects an invalid port", func(t *testing.T) {
+		t.Parallel()
+
+		for _, tc := range []struct{ key, value string }{
+			{"API_PORT", "http"},
+			{"API_PORT", "-1"},
+			{"API_PORT", "65536"},
+			{"DB_PORT", "http"},
+			{"DB_PORT", "-1"},
+			{"DB_PORT", "65536"},
+		} {
+			t.Run(tc.key+" "+tc.value, func(t *testing.T) {
+				t.Parallel()
+
+				_, err := config.Parse(environmentWith(map[string]string{tc.key: tc.value}))
+
+				require.ErrorContains(t, err, strconv.Quote(tc.value))
+			})
+		}
+	})
+
+	t.Run("rejects an invalid timeout", func(t *testing.T) {
+		t.Parallel()
+
+		for _, key := range []string{
+			"API_READ_TIMEOUT",
+			"API_WRITE_TIMEOUT",
+			"API_IDLE_TIMEOUT",
+			"API_REQUEST_TIMEOUT",
+			"DB_STATEMENT_TIMEOUT",
+		} {
+			t.Run(key, func(t *testing.T) {
+				t.Parallel()
+
+				_, err := config.Parse(environmentWith(map[string]string{key: "soon"}))
+
+				require.ErrorContains(t, err, strconv.Quote("soon"))
+			})
+		}
+	})
+
+	t.Run("names a timeout that cannot be applied", func(t *testing.T) {
+		t.Parallel()
+
+		for _, tc := range []struct{ key, value string }{
+			{"API_REQUEST_TIMEOUT", "0s"},
+			{"API_REQUEST_TIMEOUT", "-1s"},
+			{"DB_STATEMENT_TIMEOUT", "0s"},
+			{"DB_STATEMENT_TIMEOUT", "999us"},
+		} {
+			t.Run(tc.key+" "+tc.value, func(t *testing.T) {
+				t.Parallel()
+
+				_, err := config.Parse(environmentWith(map[string]string{tc.key: tc.value}))
+
+				require.ErrorContains(t, err, tc.key)
+			})
+		}
+	})
+
+	t.Run("accepts a statement timeout of 1ms", func(t *testing.T) {
+		t.Parallel()
+
+		got, err := config.Parse(environmentWith(map[string]string{"DB_STATEMENT_TIMEOUT": "1ms"}))
+
+		require.NoError(t, err)
+		require.Equal(t, time.Millisecond, got.DB.StatementTimeout)
+	})
+
+	t.Run("rejects a connection limit that is not a number", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := config.Parse(environmentWith(map[string]string{"DB_MAX_CONNS": "many"}))
+
+		require.ErrorContains(t, err, strconv.Quote("many"))
+	})
+}
