@@ -65,6 +65,16 @@ func TestRead(t *testing.T) {
 		}, err)
 	})
 
+	t.Run("reports an empty key as unknown without a parameter name", func(t *testing.T) {
+		t.Parallel()
+
+		err := handle(t, "/todos", "/todos?=1", func(c fiber.Ctx) error {
+			return params.Read(c).Err()
+		})
+
+		requireErrors(t, params.Errors{{Code: "unknown"}}, err)
+	})
+
 	t.Run("reports a repeated key it does not allow once, as unknown", func(t *testing.T) {
 		t.Parallel()
 

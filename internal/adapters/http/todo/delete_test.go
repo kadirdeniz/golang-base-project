@@ -69,6 +69,7 @@ func TestDelete(t *testing.T) {
 		resp := send(t, service, nethttp.MethodDelete, "/api/v1/todos/"+id, "", "", "Request failed")
 
 		require.Equal(t, nethttp.StatusInternalServerError, resp.StatusCode)
+		require.JSONEq(t, `{"type":"/problems/internal-error","title":"Something went wrong.","status":500,"requestId":"test-request-id"}`, resp.Body)
 		require.NotContains(t, resp.Body, "secret detail")
 	})
 }

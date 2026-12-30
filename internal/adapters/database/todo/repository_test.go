@@ -287,6 +287,23 @@ func TestRepository_List(t *testing.T) {
 		}
 	})
 
+	t.Run("has an index for every sort and the ICU collation on title", func(t *testing.T) {
+		t.Parallel()
+
+		pool := postgres.Pool(t)
+
+		rows, err := pool.Query(t.Context(), "SELECT indexname FROM pg_indexes WHERE tablename = 'todos' ORDER BY indexname")
+		require.NoError(t, err)
+		indexes, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		require.NoError(t, err)
+		require.Contains(t, indexes, "todos_created_at_id_idx")
+		require.Contains(t, indexes, "todos_title_id_idx")
+
+		var collation string
+		require.NoError(t, pool.QueryRow(t.Context(), "SELECT collation_name FROM information_schema.columns WHERE table_name = 'todos' AND column_name = 'title'").Scan(&collation))
+		require.Equal(t, "und-x-icu", collation)
+	})
+
 	t.Run("returns an empty page with no next position for no todos", func(t *testing.T) {
 		t.Parallel()
 
