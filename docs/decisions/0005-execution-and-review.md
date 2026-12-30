@@ -1,6 +1,6 @@
 # 0005. Execution and review
 
-Status: accepted, 2026-12-27; execution method changed 2026-12-30.
+Status: accepted, 2026-12-27; execution method changed 2026-12-30; workspace deletion made explicit 2026-12-30.
 
 ## Decision
 
@@ -11,7 +11,7 @@ Status: accepted, 2026-12-27; execution method changed 2026-12-30.
   - a final whole-branch review on the most capable model, then one fix wave and one scoped re-review.
 - The owner keeps every per-task review, even for small tasks; do not propose trimming them.
 - Implementers never spawn subagents or reviewers. They commit on the feature branch in the worktree and never push; the controller pushes and opens the pull request after the final review (0003).
-- The controller records every ruling and deferred finding in a ledger under `.superpowers/sdd/` while the plan runs (the skill's script writes a `.gitignore` inside that directory, so it is never committed), copies them into the pull request description, and deletes the ledger at the end.
+- The controller records every ruling and deferred finding in a ledger under `.superpowers/sdd/` while the plan runs (the skill's script writes a `.gitignore` inside that directory, so it is never committed), copies them into the pull request description, and deletes the plan's workspace (`.superpowers/sdd/<plan>/`: ledger, briefs, reports, review packages) once the pull request is open. The workspace is scratch: its rulings and deferred items live in the pull request description, the work in git. The owner's rule against deleting files that were never committed does not cover it (owner, 2026-12-30).
 - Model choice: mid-tier for mechanical tasks and most reviews, the most capable model for judgment-heavy tasks and the final review.
 
 ## Why
