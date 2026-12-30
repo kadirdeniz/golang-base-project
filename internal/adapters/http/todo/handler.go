@@ -7,12 +7,14 @@ import (
 
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/params"
 	"github.com/kadirdeniz/golang-base-project/internal/core/entities"
+	"github.com/kadirdeniz/golang-base-project/internal/core/ports"
 	coretodo "github.com/kadirdeniz/golang-base-project/internal/core/services/todo"
 )
 
 type Service interface {
 	Create(ctx context.Context, input coretodo.CreateInput) (entities.Todo, error)
 	Get(ctx context.Context, id string) (entities.Todo, error)
+	List(ctx context.Context, query ports.TodoListQuery) (ports.TodoPage, error)
 	Update(ctx context.Context, id string, input coretodo.UpdateInput) (entities.Todo, error)
 	Delete(ctx context.Context, id string) error
 }
@@ -57,6 +59,44 @@ func (h *Handler) Create(c fiber.Ctx) error {
 	c.Location(c.Route().Path + "/" + t.ID)
 
 	return c.Status(fiber.StatusCreated).JSON(toResponse(t))
+}
+
+// @Summary      List todos
+// @Description  A page of todos. nextCursor is null on the last page; to fetch the next page, send it as cursor with the same sort and completed.
+// @Tags         todos
+// @Produce      json
+// @Param        limit     query    int    false "The page size; a larger value is lowered to 100" minimum(1) maximum(100) default(20)
+// @Param        cursor    query    string false "The nextCursor of the previous page"
+// @Param        sort      query    string false "The order; a leading - means descending" Enums(createdAt,-createdAt,title,-title) default(-createdAt)
+// @Param        completed query    bool   false "Only completed (true) or open (false) todos; absent means all"
+// @Success      200       {object} ListResponse
+// @Failure      400       {object} problem.Details
+// @Failure      500       {object} problem.Details
+// @Failure      503       {object} problem.Details
+// @Router       /todos [get]
+func (h *Handler) List(c fiber.Ctx) error {
+	values := params.Read(c, "limit", "cursor", "sort", "completed")
+	req := readListRequest(values)
+	if err := values.Err(); err != nil {
+		return err
+	}
+
+	query, err := req.toQuery()
+	if err != nil {
+		return err
+	}
+
+	page, err := h.service.List(c.Context(), query)
+	if err != nil {
+		return err
+	}
+
+	resp, err := req.toListResponse(page)
+	if err != nil {
+		return err
+	}
+
+	return c.JSON(resp)
 }
 
 // @Summary  Get a todo

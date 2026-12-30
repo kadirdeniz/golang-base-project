@@ -4,17 +4,40 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 
+	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/params"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/patch"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/validation"
 	"github.com/kadirdeniz/golang-base-project/internal/core/entities"
+	"github.com/kadirdeniz/golang-base-project/internal/core/ports"
 	coretodo "github.com/kadirdeniz/golang-base-project/internal/core/services/todo"
 )
 
+const (
+	defaultListLimit = 20
+	maxListLimit     = 100
+	defaultListSort  = "-createdAt"
+	cursorVersion    = 1
+)
+
 var errNullPatch = errors.New("a merge patch must be a JSON object")
+
+var listSorts = map[string]ports.TodoSort{
+	"-createdAt": ports.TodoSortCreatedAtDesc,
+	"createdAt":  ports.TodoSortCreatedAtAsc,
+	"title":      ports.TodoSortTitleAsc,
+	"-title":     ports.TodoSortTitleDesc,
+}
+
+var completionFilters = map[string]bool{
+	"true":  true,
+	"false": false,
+}
 
 type CreateRequest struct {
 	Title string `json:"title" validate:"required,notblank,nocontrol,max=200"`
@@ -37,6 +60,27 @@ type Response struct {
 	Completed bool      `json:"completed"`
 	CreatedAt time.Time `json:"createdAt" format:"date-time"`
 	UpdatedAt time.Time `json:"updatedAt" format:"date-time"`
+}
+
+type ListResponse struct {
+	Items      []Response `json:"items"`
+	NextCursor *string    `json:"nextCursor"`
+}
+
+type listRequest struct {
+	sort      string
+	completed *bool
+	limit     int
+	cursor    *cursor
+}
+
+type cursor struct {
+	Version   int       `json:"v"`
+	Sort      string    `json:"sort"`
+	Completed *bool     `json:"completed,omitzero"`
+	ID        string    `json:"id"`
+	CreatedAt time.Time `json:"createdAt,omitzero"`
+	Title     string    `json:"title,omitzero"`
 }
 
 func (r *UpdateRequest) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
@@ -85,4 +129,102 @@ func toResponse(t entities.Todo) Response {
 		CreatedAt: t.CreatedAt,
 		UpdatedAt: t.UpdatedAt,
 	}
+}
+
+func readListRequest(values *params.Values) listRequest {
+	req := listRequest{sort: defaultListSort, limit: defaultListLimit}
+
+	if value, ok := values.Get("limit"); ok {
+		limit, err := strconv.Atoi(value)
+		switch {
+		case errors.Is(err, strconv.ErrRange) && limit > 0:
+			req.limit = maxListLimit
+		case err != nil || limit < 1:
+			values.Invalid("limit")
+		default:
+			req.limit = min(limit, maxListLimit)
+		}
+	}
+
+	if value, ok := values.Get("sort"); ok {
+		if _, known := listSorts[value]; known {
+			req.sort = value
+		} else {
+			values.Invalid("sort")
+		}
+	}
+
+	if value, ok := values.Get("completed"); ok {
+		if completed, known := completionFilters[value]; known {
+			req.completed = &completed
+		} else {
+			values.Invalid("completed")
+		}
+	}
+
+	if value, ok := values.Get("cursor"); ok {
+		var c cursor
+		if err := params.DecodeCursor(value, &c); err == nil && c.valid() {
+			req.cursor = &c
+		} else {
+			values.Invalid("cursor")
+		}
+	}
+
+	return req
+}
+
+func (r listRequest) toQuery() (ports.TodoListQuery, error) {
+	query := ports.TodoListQuery{Sort: listSorts[r.sort], Completed: r.completed, Limit: r.limit}
+	if r.cursor == nil {
+		return query, nil
+	}
+
+	if !r.cursor.matches(r.sort, r.completed) {
+		return ports.TodoListQuery{}, params.ErrCursorMismatch
+	}
+	query.After = &ports.TodoPosition{ID: r.cursor.ID, CreatedAt: r.cursor.CreatedAt, Title: r.cursor.Title}
+
+	return query, nil
+}
+
+func (r listRequest) toListResponse(page ports.TodoPage) (ListResponse, error) {
+	items := make([]Response, 0, len(page.Items))
+	for _, t := range page.Items {
+		items = append(items, toResponse(t))
+	}
+	if page.Next == nil {
+		return ListResponse{Items: items}, nil
+	}
+
+	next, err := params.EncodeCursor(cursor{
+		Version:   cursorVersion,
+		Sort:      r.sort,
+		Completed: r.completed,
+		ID:        page.Next.ID,
+		CreatedAt: page.Next.CreatedAt,
+		Title:     page.Next.Title,
+	})
+	if err != nil {
+		return ListResponse{}, err
+	}
+
+	return ListResponse{Items: items, NextCursor: &next}, nil
+}
+
+func (c cursor) valid() bool {
+	id, err := uuid.Parse(c.ID)
+
+	return c.Version == cursorVersion && err == nil && id.String() == c.ID
+}
+
+func (c cursor) matches(sort string, completed *bool) bool {
+	if c.Sort != sort {
+		return false
+	}
+	if c.Completed == nil || completed == nil {
+		return c.Completed == completed
+	}
+
+	return *c.Completed == *completed
 }
