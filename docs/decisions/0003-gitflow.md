@@ -12,6 +12,7 @@ Status: accepted, 2026-12-27. Release tooling and branch protection are not buil
 - The squash commit's subject is the pull request title, a Conventional Commit, followed by `(#<number>)`; its body is a one-paragraph summary and the `Co-Authored-By` trailer. When the owner tells Claude to merge, Claude runs `gh pr merge <number> --squash --subject "<title> (#<number>)" --body "<summary and trailer>"`. When the owner merges on GitHub, GitHub proposes the commit list as the body until the repository's squash default is set (0006).
 - A finished branch is pushed with `git push -u origin feature/<name>` and opened as a ready (not draft) pull request with `gh pr create --base dev --head feature/<name> --title "<conventional title>" --body-file <file>`.
 - While a feature is in progress, changes from `dev` are brought in with a merge (`git merge origin/dev`), never by rebasing a pushed branch.
+- Before pushing more commits to a branch whose pull request was opened, check that the pull request is still open (`gh pr view <number> --json state`). If it was merged, the new commits go in a new branch from `dev` (cherry-picked) and a new pull request.
 - Never commit directly to `main` or `dev`.
 - Commits are Conventional Commits with a scope where one applies: `feat(api):`, `fix(env):`, `test:`, `docs:`, `chore:`.
 - Versions follow the commits (`feat` raises the minor, `fix` the patch) and are cut when the release branch is created.

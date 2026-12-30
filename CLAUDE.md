@@ -35,7 +35,7 @@ This repository is a reference project: a deliberately small todo app (Go API, P
 - [0004](docs/decisions/0004-worktree-lifecycle.md) Worktree lifecycle: one per feature, own environment, cleanup after merge.
 - [0005](docs/decisions/0005-execution-and-review.md) Execution and review: subagent-driven, a review after every task, a final whole-branch review.
 - [0006](docs/decisions/0006-enforcement.md) Enforcement: git hooks and CI, `--no-verify` denied, depguard blocks only alternatives to the fixed stack (not built yet).
-- [0007](docs/decisions/0007-layout-and-stack.md) Layout and stack: project-layout with a hexagonal core, the fixed tools, no comments, the todo slice as the canonical example.
+- [0007](docs/decisions/0007-layout-and-stack.md) Layout and stack: project-layout with a hexagonal core, every package under `internal/` (configuration in `internal/config`, handed out by the composition root), the fixed tools, no comments, the todo slice as the canonical example.
 - [0008](docs/decisions/0008-use-case-per-file.md) One file per use case in a core service.
 - [0009](docs/decisions/0009-error-contract-and-logging.md) Error contract and logging: problem+json with `requestId` everywhere, problem types, errors logged once.
 - [0010](docs/decisions/0010-request-bodies.md) Request bodies and responses: JSON only, json/v2, unknown members rejected, 1 MiB, 201 with `Location`.
