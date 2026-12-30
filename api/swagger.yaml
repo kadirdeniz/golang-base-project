@@ -211,6 +211,8 @@ paths:
       tags:
       - todos
     patch:
+      description: The body is a JSON merge patch; application/merge-patch+json is
+        accepted with the same semantics as application/json.
       parameters:
       - description: The todo's id
         in: path
@@ -226,9 +228,6 @@ paths:
               $ref: '#/components/schemas/todo.UpdateRequest'
               description: The members to change; an absent member is left unchanged
               summary: body
-          application/merge-patch+json:
-            schema:
-              type: string
         description: The members to change; an absent member is left unchanged
         required: true
       responses:

@@ -84,22 +84,22 @@ func (h *Handler) Get(c fiber.Ctx) error {
 	return c.JSON(toResponse(t))
 }
 
-// @Summary  Update a todo
-// @Tags     todos
-// @Accept   json
-// @Accept   application/merge-patch+json
-// @Produce  json
-// @Param    todoId path     string        true "The todo's id" format(uuid)
-// @Param    body   body     UpdateRequest true "The members to change; an absent member is left unchanged"
-// @Success  200    {object} Response
-// @Failure  400    {object} problem.Details
-// @Failure  404    {object} problem.Details
-// @Failure  413    {object} problem.Details
-// @Failure  415    {object} problem.Details
-// @Failure  422    {object} problem.Details
-// @Failure  500    {object} problem.Details
-// @Failure  503    {object} problem.Details
-// @Router   /todos/{todoId} [patch]
+// @Summary      Update a todo
+// @Description  The body is a JSON merge patch; application/merge-patch+json is accepted with the same semantics as application/json.
+// @Tags         todos
+// @Accept       json
+// @Produce      json
+// @Param        todoId path     string        true "The todo's id" format(uuid)
+// @Param        body   body     UpdateRequest true "The members to change; an absent member is left unchanged"
+// @Success      200    {object} Response
+// @Failure      400    {object} problem.Details
+// @Failure      404    {object} problem.Details
+// @Failure      413    {object} problem.Details
+// @Failure      415    {object} problem.Details
+// @Failure      422    {object} problem.Details
+// @Failure      500    {object} problem.Details
+// @Failure      503    {object} problem.Details
+// @Router       /todos/{todoId} [patch]
 func (h *Handler) Update(c fiber.Ctx) error {
 	values := params.Read(c)
 	id := values.PathUUID("todoId")

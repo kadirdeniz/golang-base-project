@@ -341,6 +341,7 @@ const docTemplate = `{
                 ]
             },
             "patch": {
+                "description": "The body is a JSON merge patch; application/merge-patch+json is accepted with the same semantics as application/json.",
                 "parameters": [
                     {
                         "description": "The todo's id",
@@ -360,11 +361,6 @@ const docTemplate = `{
                                 "$ref": "#/components/schemas/todo.UpdateRequest",
                                 "summary": "body",
                                 "description": "The members to change; an absent member is left unchanged"
-                            }
-                        },
-                        "application/merge-patch+json": {
-                            "schema": {
-                                "type": "string"
                             }
                         }
                     },
