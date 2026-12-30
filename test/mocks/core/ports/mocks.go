@@ -237,6 +237,72 @@ func (_c *TodoRepository_Get_Call) RunAndReturn(run func(ctx context.Context, id
 	return _c
 }
 
+// List provides a mock function for the type TodoRepository
+func (_mock *TodoRepository) List(ctx context.Context, query ports.TodoListQuery) (ports.TodoPage, error) {
+	ret := _mock.Called(ctx, query)
+
+	if len(ret) == 0 {
+		panic("no return value specified for List")
+	}
+
+	var r0 ports.TodoPage
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ports.TodoListQuery) (ports.TodoPage, error)); ok {
+		return returnFunc(ctx, query)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, ports.TodoListQuery) ports.TodoPage); ok {
+		r0 = returnFunc(ctx, query)
+	} else {
+		r0 = ret.Get(0).(ports.TodoPage)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, ports.TodoListQuery) error); ok {
+		r1 = returnFunc(ctx, query)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// TodoRepository_List_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'List'
+type TodoRepository_List_Call struct {
+	*mock.Call
+}
+
+// List is a helper method to define mock.On call
+//   - ctx context.Context
+//   - query ports.TodoListQuery
+func (_e *TodoRepository_Expecter) List(ctx any, query any) *TodoRepository_List_Call {
+	return &TodoRepository_List_Call{Call: _e.mock.On("List", ctx, query)}
+}
+
+func (_c *TodoRepository_List_Call) Run(run func(ctx context.Context, query ports.TodoListQuery)) *TodoRepository_List_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 ports.TodoListQuery
+		if args[1] != nil {
+			arg1 = args[1].(ports.TodoListQuery)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *TodoRepository_List_Call) Return(todoPage ports.TodoPage, err error) *TodoRepository_List_Call {
+	_c.Call.Return(todoPage, err)
+	return _c
+}
+
+func (_c *TodoRepository_List_Call) RunAndReturn(run func(ctx context.Context, query ports.TodoListQuery) (ports.TodoPage, error)) *TodoRepository_List_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Update provides a mock function for the type TodoRepository
 func (_mock *TodoRepository) Update(ctx context.Context, id string, patch ports.TodoPatch) (entities.Todo, error) {
 	ret := _mock.Called(ctx, id, patch)
