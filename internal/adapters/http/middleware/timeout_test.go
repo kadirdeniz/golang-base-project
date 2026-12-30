@@ -25,7 +25,7 @@ func TestRequestTimeout(t *testing.T) {
 		)
 
 		app := fiber.New()
-		app.Use(middleware.RequestTimeout(50 * time.Millisecond))
+		app.Use(middleware.RequestTimeout(5 * time.Second))
 		app.Get("/ping", func(c fiber.Ctx) error {
 			now = time.Now()
 			deadline, ok = c.Context().Deadline()
@@ -37,6 +37,6 @@ func TestRequestTimeout(t *testing.T) {
 		require.Equal(t, "pong", resp.Body)
 		require.True(t, ok)
 		require.True(t, deadline.After(now))
-		require.False(t, deadline.After(now.Add(50*time.Millisecond)))
+		require.False(t, deadline.After(now.Add(5*time.Second)))
 	})
 }

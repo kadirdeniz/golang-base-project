@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	nethttp "net/http"
+	"reflect"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -24,7 +25,7 @@ type reply struct {
 func send(t *testing.T, app *fiber.App, req *nethttp.Request) reply {
 	t.Helper()
 
-	resp, err := app.Test(req, fiber.TestConfig{Timeout: 10 * time.Second})
+	resp, err := app.Test(req, fiber.TestConfig{Timeout: 10 * time.Second, FailOnTimeout: true})
 	require.NoError(t, err)
 
 	content, readErr := io.ReadAll(resp.Body)
@@ -48,7 +49,7 @@ func argsMatching(want ...any) any {
 				continue
 			}
 
-			if args[i] != want[i] {
+			if !reflect.DeepEqual(args[i], want[i]) {
 				return false
 			}
 		}

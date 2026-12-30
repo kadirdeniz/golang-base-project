@@ -19,7 +19,7 @@ func TestService_Create(t *testing.T) {
 	t.Run("stores a new open todo with the trimmed title and returns what the repository stored", func(t *testing.T) {
 		t.Parallel()
 
-		now := time.Now()
+		now := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
 		stored := entities.Todo{ID: "stored-id", Title: "Buy milk", CreatedAt: now, UpdatedAt: now}
 		todos := portsmocks.NewTodoRepository(t)
 		todos.EXPECT().Create(mock.Anything, mock.MatchedBy(func(got entities.Todo) bool {

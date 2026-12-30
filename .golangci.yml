@@ -8,14 +8,14 @@ linters:
   enable:
     - bodyclose
     - errorlint
+    - forbidigo
     - gosec
     - misspell
     - nilerr
     - noctx
     - nolintlint
-    - revive
-    - forbidigo
     - paralleltest
+    - revive
     - testifylint
     - testpackage
     - thelper

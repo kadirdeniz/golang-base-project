@@ -42,7 +42,7 @@ func serve(t *testing.T, req *nethttp.Request, service httptodo.Service, loggedE
 	router := httptodo.NewRouter(httptodo.NewHandler(service))
 	cfg := config.API{RequestTimeout: 5 * time.Second}
 
-	resp, err := http.NewServer(cfg, logger, httpmocks.NewPinger(t), router).Test(req, fiber.TestConfig{Timeout: 10 * time.Second})
+	resp, err := http.NewServer(cfg, logger, httpmocks.NewPinger(t), router).Test(req, fiber.TestConfig{Timeout: 10 * time.Second, FailOnTimeout: true})
 	require.NoError(t, err)
 
 	content, readErr := io.ReadAll(resp.Body)

@@ -35,7 +35,7 @@ func NewWithOutput(cfg config.Log, output io.Writer) (*Logger, func(), error) {
 		return nil, nil, fmt.Errorf("unknown log format %q", cfg.Format)
 	}
 
-	core := zapcore.NewCore(encoder, zapcore.AddSync(output), zap.NewAtomicLevelAt(cfg.Level))
+	core := zapcore.NewCore(encoder, zapcore.Lock(zapcore.AddSync(output)), zap.NewAtomicLevelAt(cfg.Level))
 	core = zapcore.NewSamplerWithOptions(
 		core,
 		time.Second,

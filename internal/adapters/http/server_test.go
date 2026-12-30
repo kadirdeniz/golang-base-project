@@ -57,7 +57,7 @@ type reply struct {
 func send(t *testing.T, app *fiber.App, req *nethttp.Request) reply {
 	t.Helper()
 
-	resp, err := app.Test(req, fiber.TestConfig{Timeout: 10 * time.Second})
+	resp, err := app.Test(req, fiber.TestConfig{Timeout: 10 * time.Second, FailOnTimeout: true})
 	require.NoError(t, err)
 
 	content, readErr := io.ReadAll(resp.Body)

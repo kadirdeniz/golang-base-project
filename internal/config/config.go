@@ -45,6 +45,10 @@ func Load() (Config, error) {
 }
 
 func Parse(environment map[string]string) (Config, error) {
+	if environment == nil {
+		environment = map[string]string{}
+	}
+
 	cfg, err := env.ParseAsWithOptions[Config](env.Options{Environment: environment})
 	if err != nil {
 		return Config{}, err

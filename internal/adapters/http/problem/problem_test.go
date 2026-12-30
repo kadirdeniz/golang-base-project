@@ -38,7 +38,7 @@ func serve(t *testing.T, logger *problemmocks.Logger, err error) reply {
 	req := httptest.NewRequestWithContext(t.Context(), nethttp.MethodGet, "/fail", nil)
 	req.Header.Set(fiber.HeaderXRequestID, "test-request-id")
 
-	resp, testErr := app.Test(req, fiber.TestConfig{Timeout: 10 * time.Second})
+	resp, testErr := app.Test(req, fiber.TestConfig{Timeout: 10 * time.Second, FailOnTimeout: true})
 	require.NoError(t, testErr)
 
 	content, readErr := io.ReadAll(resp.Body)

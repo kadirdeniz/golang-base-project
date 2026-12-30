@@ -21,4 +21,4 @@ Status: accepted, 2026-12-27; the blocked test alternatives became Ginkgo and Go
 ## Where it lives
 
 - Today: `make lint` (golangci-lint, `wire diff`) and govulncheck run by hand.
-- To come: `lefthook.yml`, cocogitto, `.golangci.yml` depguard rules, `.github/workflows/`, `.claude/settings.json`. The tested configurations are in `docs/research/2026-12-27-tooling-and-workflow/README.md`.
+- To come: `lefthook.yml`, cocogitto, `.golangci.yml` depguard rules, `.github/workflows/`, `.claude/settings.json`. The tested configurations are in `docs/research/2026-12-27-tooling-and-workflow/README.md`; its test entries predate 2026-12-30, and the list in this record wins: block ginkgo and gomega, not testify.
