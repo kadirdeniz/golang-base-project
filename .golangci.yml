@@ -15,11 +15,29 @@ linters:
     - noctx
     - nolintlint
     - revive
+    - forbidigo
+    - paralleltest
+    - testifylint
+    - testpackage
     - thelper
+    - tparallel
     - unconvert
     - unparam
     - usestdlibvars
+    - usetesting
   settings:
+    forbidigo:
+      forbid:
+        - pattern: '^assert\.'
+          pkg: '^github\.com/stretchr/testify/assert$'
+          msg: 'use require, see decision 0016'
+        - pattern: '^mock\.Call\.Maybe$'
+          pkg: '^github\.com/stretchr/testify/mock$'
+          msg: 'every expectation ends in Once or Times, see decision 0016'
+        - pattern: '^time\.Sleep$'
+          pkg: '^time$'
+          msg: 'wait on a condition, not on time, see decision 0016'
+      analyze-types: true
     revive:
       enable-default-rules: true
       rules:
@@ -32,14 +50,87 @@ linters:
     presets:
       - comments
       - std-error-handling
-
-formatters:
-  enable:
-    - gofumpt
-    - goimports
-  settings:
-    gofumpt:
-      module-path: github.com/kadirdeniz/golang-base-project
-    goimports:
-      local-prefixes:
-        - github.com/kadirdeniz/golang-base-project
+    rules:
+      - path-except: '_test\.go$'
+        linters:
+          - forbidigo
+      - path: '^internal/core/entities/'
+        linters:
+          - forbidigo
+          - paralleltest
+          - testifylint
+          - testpackage
+          - tparallel
+          - usetesting
+      - path: '^internal/core/services/todo/'
+        linters:
+          - forbidigo
+          - paralleltest
+          - testifylint
+          - testpackage
+          - tparallel
+          - usetesting
+      - path: '^internal/config/'
+        linters:
+          - forbidigo
+          - paralleltest
+          - testifylint
+          - testpackage
+          - tparallel
+          - usetesting
+      - path: '^internal/adapters/logger/'
+        linters:
+          - forbidigo
+          - paralleltest
+          - testifylint
+          - testpackage
+          - tparallel
+          - usetesting
+      - path: '^internal/adapters/http/middleware/'
+        linters:
+          - forbidigo
+          - paralleltest
+          - testifylint
+          - testpackage
+          - tparallel
+          - usetesting
+      - path: '^internal/adapters/http/problem/'
+        linters:
+          - forbidigo
+          - paralleltest
+          - testifylint
+          - testpackage
+          - tparallel
+          - usetesting
+      - path: '^internal/adapters/http/[^/]+_test\.go$'
+        linters:
+          - forbidigo
+          - paralleltest
+          - testifylint
+          - testpackage
+          - tparallel
+          - usetesting
+      - path: '^internal/adapters/http/todo/'
+        linters:
+          - forbidigo
+          - paralleltest
+          - testifylint
+          - testpackage
+          - tparallel
+          - usetesting
+      - path: '^internal/adapters/database/[^/]+_test\.go$'
+        linters:
+          - forbidigo
+          - paralleltest
+          - testifylint
+          - testpackage
+          - tparallel
+          - usetesting
+      - path: '^internal/adapters/database/todo/'
+        linters:
+          - forbidigo
+          - paralleltest
+          - testifylint
+          - testpackage
+          - tparallel
+          - usetesting

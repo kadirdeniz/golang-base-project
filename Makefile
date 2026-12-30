@@ -12,7 +12,7 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
 MIGRATIONS_DIR = internal/adapters/database/migrations
 DSN = postgres://$$DB_USER:$$DB_PASSWORD@$$DB_HOST:$$DB_PORT/$$DB_NAME?sslmode=$$DB_SSL_MODE
-GINKGO = go tool ginkgo -r --randomize-all --race --fail-on-pending --keep-going
+INTEGRATION_PACKAGES = $(sort $(patsubst %/,./%,$(dir $(shell grep -rl --include='*_test.go' '^//go:build integration' internal test))))
 
 help: ## Show the targets and what they do
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -53,11 +53,11 @@ fmt: $(GOLANGCI_LINT) ## Format the code
 test: test-unit test-integration ## Run the unit and the integration tests
 
 test-unit: ## Run the unit tests
-	$(GINKGO) -p ./...
+	go test -race ./...
 
 test-integration: export DOCKER_HOST ?= $(shell docker context inspect --format '{{.Endpoints.docker.Host}}')
 test-integration: ## Run the integration tests in throwaway PostgreSQL containers
-	$(GINKGO) --tags integration --label-filter integration ./...
+	go test -race -tags integration $(INTEGRATION_PACKAGES)
 
 $(GOLANGCI_LINT):
 	curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b $(@D) $(GOLANGCI_LINT_VERSION)

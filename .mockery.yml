@@ -1,21 +1,31 @@
-template: matryer
+template: testify
 dir: 'test/mocks/{{ .InterfaceDirRelative | trimPrefix "internal/" }}'
 filename: mocks.go
 pkgname: '{{ .SrcPackageName }}mocks'
 structname: '{{ .InterfaceName }}'
 packages:
   github.com/kadirdeniz/golang-base-project/internal/core/ports:
+    config:
+      template: matryer
     interfaces:
       TodoRepository:
   github.com/kadirdeniz/golang-base-project/internal/adapters/http:
+    config:
+      template: matryer
     interfaces:
       Logger:
   github.com/kadirdeniz/golang-base-project/internal/adapters/http/middleware:
+    config:
+      template: matryer
     interfaces:
       Logger:
   github.com/kadirdeniz/golang-base-project/internal/adapters/http/problem:
+    config:
+      template: matryer
     interfaces:
       Logger:
   github.com/kadirdeniz/golang-base-project/internal/adapters/http/todo:
+    config:
+      template: matryer
     interfaces:
       Service:
