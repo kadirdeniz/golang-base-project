@@ -1,69 +1,82 @@
 package middleware_test
 
 import (
-	"context"
 	nethttp "net/http"
 	"net/http/httptest"
+	"strings"
+	"testing"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/requestid"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/middleware"
+	"github.com/kadirdeniz/golang-base-project/test/fibertest"
 	middlewaremocks "github.com/kadirdeniz/golang-base-project/test/mocks/adapters/http/middleware"
 )
 
-var _ = Describe("Recover", func() {
-	var logger *middlewaremocks.Logger
+func newRecoverApp(logger *middlewaremocks.Logger) *fiber.App {
+	app := fiber.New()
+	app.Use(middleware.Recover(logger))
+	app.Use(requestid.New())
+	app.Get("/panic", func(fiber.Ctx) error { panic("secret detail") })
+	app.Get("/ping", func(c fiber.Ctx) error { return c.SendString("pong") })
 
-	BeforeEach(func() {
-		logger = &middlewaremocks.Logger{
-			ErrorFunc: func(context.Context, string, ...any) {},
-		}
+	return app
+}
+
+func newRecoverRequest(t *testing.T, path string) *nethttp.Request {
+	t.Helper()
+
+	return httptest.NewRequestWithContext(t.Context(), nethttp.MethodGet, path, nil)
+}
+
+func expectPanicLogged(logger *middlewaremocks.Logger) {
+	logger.EXPECT().Error(mock.Anything, "Panic recovered", mock.MatchedBy(func(args []any) bool {
+		return len(args) == 10
+	})).Once()
+}
+
+func TestRecover(t *testing.T) {
+	t.Parallel()
+
+	t.Run("answers a panic with 500 and hides its value", func(t *testing.T) {
+		t.Parallel()
+
+		logger := middlewaremocks.NewLogger(t)
+		expectPanicLogged(logger)
+
+		resp := fibertest.Send(t, newRecoverApp(logger), newRecoverRequest(t, "/panic"))
+
+		require.Equal(t, nethttp.StatusInternalServerError, resp.StatusCode)
+		require.Equal(t, "Internal Server Error", resp.Body)
 	})
 
-	serve := func(ctx SpecContext, path string) *nethttp.Response {
-		GinkgoHelper()
+	t.Run("logs a panic once with its request and stack", func(t *testing.T) {
+		t.Parallel()
 
-		app := fiber.New()
-		app.Use(middleware.Recover(logger))
-		app.Use(requestid.New())
-		app.Get("/panic", func(fiber.Ctx) error { panic("secret detail") })
-		app.Get("/ping", func(c fiber.Ctx) error { return c.SendString("pong") })
+		var id loggedID
+		logger := middlewaremocks.NewLogger(t)
+		logger.EXPECT().Error(mock.Anything, "Panic recovered", argsMatching(
+			"requestId", nonEmptyString,
+			"method", nethttp.MethodGet,
+			"path", "/panic",
+			"panic", "secret detail",
+			"stacktrace", func(v any) bool {
+				stack, ok := v.(string)
+				return ok && strings.Contains(stack, "recover_test.go")
+			},
+		)).Run(id.capture).Once()
 
-		resp, err := app.Test(httptest.NewRequestWithContext(ctx, nethttp.MethodGet, path, nil))
-		Expect(err).NotTo(HaveOccurred())
-		DeferCleanup(resp.Body.Close)
-
-		return resp
-	}
-
-	It("answers a panic with 500 and hides its value", func(ctx SpecContext) {
-		resp := serve(ctx, "/panic")
-
-		Expect(resp).To(HaveHTTPStatus(nethttp.StatusInternalServerError))
-		Expect(resp).To(HaveHTTPBody("Internal Server Error"))
+		id.require(t, fibertest.Send(t, newRecoverApp(logger), newRecoverRequest(t, "/panic")))
 	})
 
-	It("logs a panic once with its request and stack", func(ctx SpecContext) {
-		resp := serve(ctx, "/panic")
+	t.Run("leaves a request without a panic alone", func(t *testing.T) {
+		t.Parallel()
 
-		Expect(logger.ErrorCalls()).To(HaveExactElements(SatisfyAll(
-			HaveField("Msg", "Panic recovered"),
-			HaveField("Args", HaveExactElements(
-				"requestId", resp.Header.Get(fiber.HeaderXRequestID),
-				"method", nethttp.MethodGet,
-				"path", "/panic",
-				"panic", "secret detail",
-				"stacktrace", ContainSubstring("recover_test.go"),
-			)),
-		)))
+		logger := middlewaremocks.NewLogger(t)
+
+		require.Equal(t, "pong", fibertest.Send(t, newRecoverApp(logger), newRecoverRequest(t, "/ping")).Body)
 	})
-
-	It("leaves a request without a panic alone", func(ctx SpecContext) {
-		Expect(serve(ctx, "/ping")).To(HaveHTTPBody("pong"))
-
-		Expect(logger.ErrorCalls()).To(BeEmpty())
-	})
-})
+}

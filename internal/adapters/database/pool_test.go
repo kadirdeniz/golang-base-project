@@ -4,33 +4,51 @@ package database_test
 
 import (
 	"context"
+	"testing"
 	"time"
 
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/require"
 
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/database"
+	"github.com/kadirdeniz/golang-base-project/test/postgres"
 )
 
-var _ = Describe("NewPool", func() {
-	It("sets the server-side timeouts on every connection", func(ctx SpecContext) {
+func TestMain(m *testing.M) {
+	postgres.Main(m)
+}
+
+func TestNewPool(t *testing.T) {
+	t.Parallel()
+
+	t.Run("sets the server-side timeouts on every connection", func(t *testing.T) {
+		t.Parallel()
+
+		pool := postgres.Pool(t)
+
 		var statement, idle string
-		Expect(pool.QueryRow(ctx, "SHOW statement_timeout").Scan(&statement)).To(Succeed())
-		Expect(pool.QueryRow(ctx, "SHOW idle_in_transaction_session_timeout").Scan(&idle)).To(Succeed())
-		Expect(statement).To(Equal("15s"))
-		Expect(idle).To(Equal("1min"))
+		require.NoError(t, pool.QueryRow(t.Context(), "SHOW statement_timeout").Scan(&statement))
+		require.NoError(t, pool.QueryRow(t.Context(), "SHOW idle_in_transaction_session_timeout").Scan(&idle))
+		require.Equal(t, "15s", statement)
+		require.Equal(t, "1min", idle)
 	})
 
-	It("caps the pool at DB_MAX_CONNS", func() {
-		Expect(pool.Config().MaxConns).To(Equal(int32(10)))
+	t.Run("caps the pool at DB_MAX_CONNS", func(t *testing.T) {
+		t.Parallel()
+
+		pool := postgres.Pool(t)
+
+		require.Equal(t, int32(10), pool.Config().MaxConns)
 	})
 
-	It("returns an error matching context.DeadlineExceeded when a query outlives the deadline", func(ctx SpecContext) {
-		short, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
+	t.Run("returns an error matching context.DeadlineExceeded when a query outlives the deadline", func(t *testing.T) {
+		t.Parallel()
+
+		pool := postgres.Pool(t)
+		short, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 		defer cancel()
 
 		_, err := database.Conn(short, pool).Exec(short, "SELECT pg_sleep(1)")
 
-		Expect(err).To(MatchError(context.DeadlineExceeded))
+		require.ErrorIs(t, err, context.DeadlineExceeded)
 	})
-})
+}

@@ -4,74 +4,81 @@ package todo_test
 
 import (
 	"context"
+	"testing"
 	"time"
 
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/require"
 
 	tododb "github.com/kadirdeniz/golang-base-project/internal/adapters/database/todo"
 	"github.com/kadirdeniz/golang-base-project/internal/core/entities"
+	"github.com/kadirdeniz/golang-base-project/test/postgres"
 )
 
-var _ = Describe("Repository", Serial, func() {
-	var repo *tododb.Repository
+func TestMain(m *testing.M) {
+	time.Local = time.FixedZone("TRT", 3*60*60)
+	postgres.Main(m)
+}
 
-	BeforeEach(func(ctx SpecContext) {
-		_, err := pool.Exec(ctx, "TRUNCATE todos CASCADE")
-		Expect(err).NotTo(HaveOccurred())
+func TestRepository_Create(t *testing.T) {
+	t.Parallel()
 
-		repo = tododb.NewRepository(pool)
-	})
+	t.Run("stores an open todo and returns the database timestamps", func(t *testing.T) {
+		t.Parallel()
 
-	It("stores an open todo and returns the database timestamps", func(ctx SpecContext) {
-		t := entities.NewTodo().WithTitle("Buy milk")
+		pool := postgres.Pool(t)
+		todo := entities.NewTodo().WithTitle("Buy milk")
 
-		got, err := repo.Create(ctx, t)
+		got, err := tododb.NewRepository(pool).Create(t.Context(), todo)
 
-		Expect(err).NotTo(HaveOccurred())
-		Expect(got.ID).To(Equal(t.ID))
-		Expect(got.Title).To(Equal("Buy milk"))
-		Expect(got.CompletedAt).To(BeZero())
-		Expect(got.CreatedAt).To(BeTemporally("~", time.Now(), time.Second))
-		Expect(got.UpdatedAt).To(Equal(got.CreatedAt))
+		require.NoError(t, err)
+		require.Equal(t, todo.ID, got.ID)
+		require.Equal(t, "Buy milk", got.Title)
+		require.Zero(t, got.CompletedAt)
+		require.WithinDuration(t, time.Now(), got.CreatedAt, time.Second)
+		require.Equal(t, got.CreatedAt, got.UpdatedAt)
 
 		var completedAt *time.Time
-		Expect(pool.QueryRow(ctx, "SELECT completed_at FROM todos WHERE id = $1", t.ID).Scan(&completedAt)).To(Succeed())
-		Expect(completedAt).To(BeNil())
+		require.NoError(t, pool.QueryRow(t.Context(), "SELECT completed_at FROM todos WHERE id = $1", todo.ID).Scan(&completedAt))
+		require.Nil(t, completedAt)
 	})
 
-	It("stores the completion time of a completed todo", func(ctx SpecContext) {
-		t := entities.NewTodo().WithTitle("Buy milk")
-		t.CompletedAt = time.Now().UTC().Truncate(time.Microsecond)
+	t.Run("stores the completion time of a completed todo", func(t *testing.T) {
+		t.Parallel()
 
-		got, err := repo.Create(ctx, t)
+		pool := postgres.Pool(t)
+		todo := entities.NewTodo().WithTitle("Buy milk")
+		todo.CompletedAt = time.Now().UTC().Truncate(time.Microsecond)
 
-		Expect(err).NotTo(HaveOccurred())
-		Expect(got.CompletedAt).To(BeTemporally("~", t.CompletedAt, time.Microsecond))
+		got, err := tododb.NewRepository(pool).Create(t.Context(), todo)
+
+		require.NoError(t, err)
+		require.WithinDuration(t, todo.CompletedAt, got.CompletedAt, time.Microsecond)
 	})
 
-	It("returns times in UTC whatever the process time zone", func(ctx SpecContext) {
-		previous := time.Local
-		time.Local = time.FixedZone("TRT", 3*60*60)
-		DeferCleanup(func() { time.Local = previous })
+	t.Run("returns times in UTC whatever the process time zone", func(t *testing.T) {
+		t.Parallel()
 
-		t := entities.NewTodo().WithTitle("Buy milk")
-		t.CompletedAt = time.Now().UTC().Truncate(time.Microsecond)
+		pool := postgres.Pool(t)
+		todo := entities.NewTodo().WithTitle("Buy milk")
+		todo.CompletedAt = time.Now().UTC().Truncate(time.Microsecond)
 
-		got, err := repo.Create(ctx, t)
+		got, err := tododb.NewRepository(pool).Create(t.Context(), todo)
 
-		Expect(err).NotTo(HaveOccurred())
-		Expect(got.CreatedAt.Location()).To(Equal(time.UTC))
-		Expect(got.UpdatedAt.Location()).To(Equal(time.UTC))
-		Expect(got.CompletedAt.Location()).To(Equal(time.UTC))
+		require.NoError(t, err)
+		require.Equal(t, time.UTC, got.CreatedAt.Location())
+		require.Equal(t, time.UTC, got.UpdatedAt.Location())
+		require.Equal(t, time.UTC, got.CompletedAt.Location())
 	})
 
-	It("returns an error matching context.DeadlineExceeded when the deadline has passed", func(ctx SpecContext) {
-		expired, cancel := context.WithDeadline(ctx, time.Now().Add(-time.Second))
+	t.Run("returns an error matching context.DeadlineExceeded when the deadline has passed", func(t *testing.T) {
+		t.Parallel()
+
+		pool := postgres.Pool(t)
+		expired, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
 		defer cancel()
 
-		_, err := repo.Create(expired, entities.NewTodo().WithTitle("Buy milk"))
+		_, err := tododb.NewRepository(pool).Create(expired, entities.NewTodo().WithTitle("Buy milk"))
 
-		Expect(err).To(MatchError(context.DeadlineExceeded))
+		require.ErrorIs(t, err, context.DeadlineExceeded)
 	})
-})
+}

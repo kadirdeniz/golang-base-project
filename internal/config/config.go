@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/caarlos0/env/v11"
@@ -40,7 +41,15 @@ type Log struct {
 }
 
 func Load() (Config, error) {
-	cfg, err := env.ParseAs[Config]()
+	return Parse(env.ToMap(os.Environ()))
+}
+
+func Parse(environment map[string]string) (Config, error) {
+	if environment == nil {
+		environment = map[string]string{}
+	}
+
+	cfg, err := env.ParseAsWithOptions[Config](env.Options{Environment: environment})
 	if err != nil {
 		return Config{}, err
 	}

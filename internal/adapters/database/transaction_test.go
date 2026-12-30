@@ -5,86 +5,109 @@ package database_test
 import (
 	"context"
 	"errors"
+	"testing"
 
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/stretchr/testify/require"
 
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/database"
+	"github.com/kadirdeniz/golang-base-project/test/postgres"
 )
 
-var _ = Describe("Transactor", Serial, func() {
-	var (
-		transactor *database.Transactor
-		errFail    error
-	)
+func newProbePool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
 
-	BeforeEach(func(ctx SpecContext) {
-		_, err := pool.Exec(ctx, "TRUNCATE transaction_probe CASCADE")
-		Expect(err).NotTo(HaveOccurred())
+	pool := postgres.Pool(t)
+	_, err := pool.Exec(t.Context(), "CREATE TABLE transaction_probe (id int PRIMARY KEY)")
+	require.NoError(t, err)
 
-		transactor = database.NewTransactor(pool)
-		errFail = errors.New("use case failed")
+	return pool
+}
+
+func insertProbe(ctx context.Context, pool *pgxpool.Pool, id int) error {
+	_, err := database.Conn(ctx, pool).Exec(ctx, "INSERT INTO transaction_probe (id) VALUES ($1)", id)
+	return err
+}
+
+func countProbeRows(t *testing.T, pool *pgxpool.Pool) int {
+	t.Helper()
+
+	var count int
+	require.NoError(t, pool.QueryRow(t.Context(), "SELECT count(*) FROM transaction_probe").Scan(&count))
+
+	return count
+}
+
+func TestTransactor_WithinTx(t *testing.T) {
+	t.Parallel()
+
+	t.Run("commits every write when the function succeeds", func(t *testing.T) {
+		t.Parallel()
+
+		pool := newProbePool(t)
+
+		err := database.NewTransactor(pool).WithinTx(t.Context(), func(ctx context.Context) error {
+			return insertProbe(ctx, pool, 1)
+		})
+
+		require.NoError(t, err)
+		require.Equal(t, 1, countProbeRows(t, pool))
 	})
 
-	insert := func(ctx context.Context, id int) error {
-		_, err := database.Conn(ctx, pool).Exec(ctx, "INSERT INTO transaction_probe (id) VALUES ($1)", id)
-		return err
-	}
+	t.Run("rolls back every write and returns the error when the function fails", func(t *testing.T) {
+		t.Parallel()
 
-	countRows := func(ctx SpecContext) int {
-		GinkgoHelper()
+		pool := newProbePool(t)
+		errFail := errors.New("use case failed")
 
-		var count int
-		Expect(pool.QueryRow(ctx, "SELECT count(*) FROM transaction_probe").Scan(&count)).To(Succeed())
-
-		return count
-	}
-
-	It("commits every write when the function succeeds", func(ctx SpecContext) {
-		Expect(transactor.WithinTx(ctx, func(ctx context.Context) error {
-			return insert(ctx, 1)
-		})).To(Succeed())
-
-		Expect(countRows(ctx)).To(Equal(1))
-	})
-
-	It("rolls back every write and returns the error when the function fails", func(ctx SpecContext) {
-		err := transactor.WithinTx(ctx, func(ctx context.Context) error {
-			if err := insert(ctx, 1); err != nil {
+		err := database.NewTransactor(pool).WithinTx(t.Context(), func(ctx context.Context) error {
+			if err := insertProbe(ctx, pool, 1); err != nil {
 				return err
 			}
 			return errFail
 		})
 
-		Expect(err).To(MatchError(errFail))
-		Expect(countRows(ctx)).To(BeZero())
+		require.ErrorIs(t, err, errFail)
+		require.Zero(t, countProbeRows(t, pool))
 	})
 
-	It("joins an outer transaction", func(ctx SpecContext) {
-		err := transactor.WithinTx(ctx, func(ctx context.Context) error {
+	t.Run("joins an outer transaction", func(t *testing.T) {
+		t.Parallel()
+
+		pool := newProbePool(t)
+		transactor := database.NewTransactor(pool)
+		errFail := errors.New("use case failed")
+
+		err := transactor.WithinTx(t.Context(), func(ctx context.Context) error {
 			if err := transactor.WithinTx(ctx, func(ctx context.Context) error {
-				return insert(ctx, 1)
+				return insertProbe(ctx, pool, 1)
 			}); err != nil {
 				return err
 			}
 			return errFail
 		})
 
-		Expect(err).To(MatchError(errFail))
-		Expect(countRows(ctx)).To(BeZero())
+		require.ErrorIs(t, err, errFail)
+		require.Zero(t, countProbeRows(t, pool))
 	})
 
-	It("hands out the transaction inside WithinTx and the pool outside it", func(ctx SpecContext) {
-		_, ok := database.TxFromContext(ctx)
-		Expect(ok).To(BeFalse())
-		Expect(database.Conn(ctx, pool)).To(BeIdenticalTo(pool))
+	t.Run("hands out the transaction inside WithinTx and the pool outside it", func(t *testing.T) {
+		t.Parallel()
 
-		Expect(transactor.WithinTx(ctx, func(ctx context.Context) error {
+		pool := newProbePool(t)
+
+		_, ok := database.TxFromContext(t.Context())
+		require.False(t, ok)
+		require.Same(t, pool, database.Conn(t.Context(), pool))
+
+		err := database.NewTransactor(pool).WithinTx(t.Context(), func(ctx context.Context) error {
 			tx, ok := database.TxFromContext(ctx)
-			Expect(ok).To(BeTrue())
-			Expect(database.Conn(ctx, pool)).To(BeIdenticalTo(tx))
+			require.True(t, ok)
+			require.Same(t, tx, database.Conn(ctx, pool))
 
 			return nil
-		})).To(Succeed())
+		})
+
+		require.NoError(t, err)
 	})
-})
+}

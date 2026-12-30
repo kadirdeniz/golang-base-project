@@ -44,7 +44,7 @@ This repository is a reference project: a deliberately small todo app (Go API, P
 - [0013](docs/decisions/0013-application-scope.md) Application scope: todos with simple auth and email verification, built in slices; frontend later.
 - [0014](docs/decisions/0014-docker-production-only.md) Docker builds only the two-stage, distroless production image; migrations never at startup.
 - [0015](docs/decisions/0015-development-environment.md) Development environment: host development, dependencies-only compose, per-worktree environments through `env.sh`.
-- [0016](docs/decisions/0016-tests.md) Tests: next to the code, mocks in `test/mocks`, integration tag and testcontainers, e2e through the web later.
+- [0016](docs/decisions/0016-tests.md) Tests: testify and the test rules (parallel, mocks with expectations, a database per test), next to the code, mocks in `test/mocks`, e2e through the web later.
 - [0017](docs/decisions/0017-toolchain-and-generated-code.md) Toolchain and generated code: Go 1.27.5, tool install paths, generated files committed.
 - [0018](docs/decisions/0018-overnight-runs.md) Overnight runs: approve in the evening, run unattended, a pull request (or a draft with the blocker) in the morning.
 
@@ -56,4 +56,4 @@ Not decided yet, so not recorded; ask the owner instead of guessing (0001):
 - Deleting remote feature branches after a merge, and GitHub's squash-merge default message (PR title and description).
 - How an overnight run answers permission requests: deny and report, or allow some (0018).
 
-Later steps: CI workflows and branch rulesets; lefthook, cocogitto and the depguard configuration; one install path for all tools; the mockery template; the future of Wire and swag v2; per-layer rules in `.claude/rules/`, skills and agents; the frontend.
+Later steps: CI workflows and branch rulesets; lefthook, cocogitto and the depguard configuration; one install path for all tools; the future of Wire and swag v2; per-layer rules in `.claude/rules/`, skills and agents; the frontend.

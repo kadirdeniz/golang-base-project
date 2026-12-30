@@ -8,30 +8,45 @@ linters:
   enable:
     - bodyclose
     - errorlint
-    - ginkgolinter
+    - forbidigo
     - gosec
     - misspell
     - nilerr
     - noctx
     - nolintlint
+    - paralleltest
     - revive
+    - testifylint
+    - testpackage
     - thelper
+    - tparallel
     - unconvert
     - unparam
     - usestdlibvars
+    - usetesting
   settings:
+    forbidigo:
+      forbid:
+        - pattern: '^assert\.'
+          pkg: '^github\.com/stretchr/testify/assert$'
+          msg: 'use require, see decision 0016'
+        - pattern: '^mock\.Call\.Maybe$'
+          pkg: '^github\.com/stretchr/testify/mock$'
+          msg: 'every expectation ends in Once or Times, see decision 0016'
+        - pattern: '^time\.Sleep$'
+          pkg: '^time$'
+          msg: 'wait on a condition, not on time, see decision 0016'
+      analyze-types: true
     revive:
       enable-default-rules: true
-      rules:
-        - name: dot-imports
-          arguments:
-            - allowed-packages:
-                - github.com/onsi/ginkgo/v2
-                - github.com/onsi/gomega
   exclusions:
     presets:
       - comments
       - std-error-handling
+    rules:
+      - path-except: '_test\.go$'
+        linters:
+          - forbidigo
 
 formatters:
   enable:

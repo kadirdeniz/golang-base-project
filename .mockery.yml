@@ -1,4 +1,6 @@
-template: matryer
+template: testify
+template-data:
+  unroll-variadic: false
 dir: 'test/mocks/{{ .InterfaceDirRelative | trimPrefix "internal/" }}'
 filename: mocks.go
 pkgname: '{{ .SrcPackageName }}mocks'
@@ -10,6 +12,7 @@ packages:
   github.com/kadirdeniz/golang-base-project/internal/adapters/http:
     interfaces:
       Logger:
+      Pinger:
   github.com/kadirdeniz/golang-base-project/internal/adapters/http/middleware:
     interfaces:
       Logger:
