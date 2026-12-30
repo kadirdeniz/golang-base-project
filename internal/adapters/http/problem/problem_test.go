@@ -164,14 +164,12 @@ func TestNewErrorHandler(t *testing.T) {
 				t.Parallel()
 
 				logger := problemmocks.NewLogger(t)
-				logger.EXPECT().Error(mock.Anything, "Request failed", mock.MatchedBy(func(args []any) bool {
-					return reflect.DeepEqual(args, []any{
-						"requestId", "test-request-id",
-						"method", nethttp.MethodGet,
-						"path", "/fail",
-						"error", tt.err.Error(),
-					})
-				})).Once()
+				logger.EXPECT().Error(mock.Anything, "Request failed", []any{
+					"requestId", "test-request-id",
+					"method", nethttp.MethodGet,
+					"path", "/fail",
+					"error", tt.err.Error(),
+				}).Once()
 
 				requireProblem(t, serve(t, logger, tt.err), tt.status, tt.body)
 			})

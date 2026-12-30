@@ -1,8 +1,10 @@
 package middleware_test
 
 import (
+	"context"
 	"io"
 	nethttp "net/http"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -59,4 +61,23 @@ func expectPanicLogged(logger *middlewaremocks.Logger) {
 	logger.EXPECT().Error(mock.Anything, "Panic recovered", mock.MatchedBy(func(args []any) bool {
 		return len(args) == 10
 	})).Once()
+}
+
+func nonEmptyString(v any) bool {
+	text, ok := v.(string)
+	return ok && text != ""
+}
+
+type loggedID struct {
+	value atomic.Value
+}
+
+func (l *loggedID) capture(_ context.Context, _ string, args ...any) {
+	l.value.Store(args[1])
+}
+
+func (l *loggedID) require(t *testing.T, resp reply) {
+	t.Helper()
+
+	require.Equal(t, resp.Header.Get(fiber.HeaderXRequestID), l.value.Load())
 }

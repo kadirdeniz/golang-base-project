@@ -28,10 +28,7 @@ func newRecoverApp(logger *middlewaremocks.Logger) *fiber.App {
 func newRecoverRequest(t *testing.T, path string) *nethttp.Request {
 	t.Helper()
 
-	req := httptest.NewRequestWithContext(t.Context(), nethttp.MethodGet, path, nil)
-	req.Header.Set(fiber.HeaderXRequestID, "test-request-id")
-
-	return req
+	return httptest.NewRequestWithContext(t.Context(), nethttp.MethodGet, path, nil)
 }
 
 func TestRecover(t *testing.T) {
@@ -52,9 +49,10 @@ func TestRecover(t *testing.T) {
 	t.Run("logs a panic once with its request and stack", func(t *testing.T) {
 		t.Parallel()
 
+		var id loggedID
 		logger := middlewaremocks.NewLogger(t)
 		logger.EXPECT().Error(mock.Anything, "Panic recovered", argsMatching(
-			"requestId", "test-request-id",
+			"requestId", nonEmptyString,
 			"method", nethttp.MethodGet,
 			"path", "/panic",
 			"panic", "secret detail",
@@ -62,9 +60,9 @@ func TestRecover(t *testing.T) {
 				stack, ok := v.(string)
 				return ok && strings.Contains(stack, "recover_test.go")
 			},
-		)).Once()
+		)).Run(id.capture).Once()
 
-		send(t, newRecoverApp(logger), newRecoverRequest(t, "/panic"))
+		id.require(t, send(t, newRecoverApp(logger), newRecoverRequest(t, "/panic")))
 	})
 
 	t.Run("leaves a request without a panic alone", func(t *testing.T) {

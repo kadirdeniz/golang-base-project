@@ -27,10 +27,7 @@ func serveRequestLog(t *testing.T, logger *middlewaremocks.Logger, errorHandler 
 	app.Get(healthcheck.LivenessEndpoint, healthcheck.New())
 	app.Get(healthcheck.ReadinessEndpoint, healthcheck.New())
 
-	req := httptest.NewRequestWithContext(t.Context(), nethttp.MethodGet, path, nil)
-	req.Header.Set(fiber.HeaderXRequestID, "test-request-id")
-
-	return send(t, app, req)
+	return send(t, app, httptest.NewRequestWithContext(t.Context(), nethttp.MethodGet, path, nil))
 }
 
 func TestRequestLog(t *testing.T) {
@@ -54,9 +51,10 @@ func TestRequestLog(t *testing.T) {
 			t.Run(tt.name, func(t *testing.T) {
 				t.Parallel()
 
+				var id loggedID
 				logger := middlewaremocks.NewLogger(t)
 				logger.EXPECT().Info(mock.Anything, "Request handled", argsMatching(
-					"requestId", "test-request-id",
+					"requestId", nonEmptyString,
 					"method", nethttp.MethodGet,
 					"path", tt.path,
 					"status", tt.status,
@@ -64,11 +62,12 @@ func TestRequestLog(t *testing.T) {
 						_, ok := v.(string)
 						return ok
 					},
-				)).Once()
+				)).Run(id.capture).Once()
 
 				resp := serveRequestLog(t, logger, fiber.DefaultErrorHandler, tt.target)
 
 				require.Equal(t, tt.status, resp.StatusCode)
+				id.require(t, resp)
 			})
 		}
 	})
