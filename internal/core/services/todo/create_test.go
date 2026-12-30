@@ -1,52 +1,48 @@
 package todo_test
 
 import (
-	"context"
 	"errors"
+	"testing"
 	"time"
 
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 
 	"github.com/kadirdeniz/golang-base-project/internal/core/entities"
 	"github.com/kadirdeniz/golang-base-project/internal/core/services/todo"
 	portsmocks "github.com/kadirdeniz/golang-base-project/test/mocks/core/ports"
 )
 
-var _ = Describe("Create", func() {
-	var (
-		todos   *portsmocks.TodoRepository
-		service *todo.Service
-		now     time.Time
-	)
+func TestService_Create(t *testing.T) {
+	t.Parallel()
 
-	BeforeEach(func() {
-		todos = &portsmocks.TodoRepository{}
-		service = todo.NewService(todos)
-		now = time.Now()
-	})
+	t.Run("stores a new open todo with the trimmed title and returns what the repository stored", func(t *testing.T) {
+		t.Parallel()
 
-	It("stores a new open todo with the trimmed title and returns what the repository stored", func(ctx SpecContext) {
+		now := time.Now()
 		stored := entities.Todo{ID: "stored-id", Title: "Buy milk", CreatedAt: now, UpdatedAt: now}
-		todos.CreateFunc = func(context.Context, entities.Todo) (entities.Todo, error) { return stored, nil }
+		todos := portsmocks.NewTodoRepository(t)
+		todos.EXPECT().Create(mock.Anything, mock.MatchedBy(func(got entities.Todo) bool {
+			return got.Title == "Buy milk" && got.ID != "" && got.CompletedAt.IsZero()
+		})).Return(stored, nil).Once()
 
-		got, err := service.Create(ctx, todo.CreateInput{Title: "  Buy milk "})
+		got, err := todo.NewService(todos).Create(t.Context(), todo.CreateInput{Title: "  Buy milk "})
 
-		Expect(err).NotTo(HaveOccurred())
-		Expect(got).To(Equal(stored))
-		Expect(todos.CreateCalls()).To(HaveExactElements(HaveField("T", And(
-			HaveField("Title", "Buy milk"),
-			HaveField("ID", Not(BeEmpty())),
-			HaveField("CompletedAt", BeZero()),
-		))))
+		require.NoError(t, err)
+		require.Equal(t, stored, got)
 	})
 
-	It("returns a repository error unchanged", func(ctx SpecContext) {
+	t.Run("returns a repository error unchanged", func(t *testing.T) {
+		t.Parallel()
+
 		errDB := errors.New("db down")
-		todos.CreateFunc = func(context.Context, entities.Todo) (entities.Todo, error) { return entities.Todo{}, errDB }
+		todos := portsmocks.NewTodoRepository(t)
+		todos.EXPECT().Create(mock.Anything, mock.MatchedBy(func(got entities.Todo) bool {
+			return got.Title == "Buy milk"
+		})).Return(entities.Todo{}, errDB).Once()
 
-		_, err := service.Create(ctx, todo.CreateInput{Title: "Buy milk"})
+		_, err := todo.NewService(todos).Create(t.Context(), todo.CreateInput{Title: "Buy milk"})
 
-		Expect(err).To(BeIdenticalTo(errDB))
+		require.Same(t, errDB, err)
 	})
-})
+}

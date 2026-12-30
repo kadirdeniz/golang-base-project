@@ -5,8 +5,6 @@ pkgname: '{{ .SrcPackageName }}mocks'
 structname: '{{ .InterfaceName }}'
 packages:
   github.com/kadirdeniz/golang-base-project/internal/core/ports:
-    config:
-      template: matryer
     interfaces:
       TodoRepository:
   github.com/kadirdeniz/golang-base-project/internal/adapters/http:
