@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gofmt -l .)",
+      "Bash(agent-browser skills *)",
+      "Bash(go version)",
+      "Bash(docker info *)",
+      "Bash(go doc *)"
+    ]
+  }
+}
