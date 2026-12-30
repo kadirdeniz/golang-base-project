@@ -54,22 +54,6 @@ linters:
       - path-except: '_test\.go$'
         linters:
           - forbidigo
-      - path: '^internal/adapters/database/[^/]+_test\.go$'
-        linters:
-          - forbidigo
-          - paralleltest
-          - testifylint
-          - testpackage
-          - tparallel
-          - usetesting
-      - path: '^internal/adapters/database/todo/'
-        linters:
-          - forbidigo
-          - paralleltest
-          - testifylint
-          - testpackage
-          - tparallel
-          - usetesting
 
 formatters:
   enable:

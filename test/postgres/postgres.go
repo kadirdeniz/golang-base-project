@@ -4,11 +4,17 @@ package postgres
 
 import (
 	"context"
+	"fmt"
+	"sync"
+	"sync/atomic"
+	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
+	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go"
 	tclog "github.com/testcontainers/testcontainers-go/log"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
@@ -18,40 +24,81 @@ import (
 )
 
 const (
-	image    = "postgres:18-alpine"
-	name     = "app"
-	user     = "app"
-	password = "app"
-	sslMode  = "disable"
+	image         = "postgres:18-alpine"
+	template      = "app"
+	adminDatabase = "postgres"
+	user          = "app"
+	password      = "app"
+	sslMode       = "disable"
 )
 
-func Start(ctx context.Context) (config.DB, func(), error) {
+type Server struct {
+	settings config.DB
+	admin    *pgxpool.Pool
+	create   sync.Mutex
+	next     atomic.Int64
+}
+
+func Start(ctx context.Context) (*Server, func(), error) {
 	tclog.SetDefault(tclog.NewNoopLogger())
 
 	container, err := tcpostgres.Run(ctx, image,
-		tcpostgres.WithDatabase(name),
+		tcpostgres.WithDatabase(template),
 		tcpostgres.WithUsername(user),
 		tcpostgres.WithPassword(password),
 		tcpostgres.BasicWaitStrategies(),
 	)
-	stop := func() { _ = testcontainers.TerminateContainer(container) }
+	terminate := func() { _ = testcontainers.TerminateContainer(container) }
 	if err != nil {
-		stop()
-		return config.DB{}, nil, err
+		terminate()
+		return nil, nil, err
 	}
 
 	cfg, err := settings(ctx, container)
 	if err != nil {
-		stop()
-		return config.DB{}, nil, err
+		terminate()
+		return nil, nil, err
 	}
 
 	if err := migrate(ctx, container); err != nil {
-		stop()
-		return config.DB{}, nil, err
+		terminate()
+		return nil, nil, err
 	}
 
-	return cfg, stop, nil
+	admin, err := connectAdmin(ctx, container)
+	if err != nil {
+		terminate()
+		return nil, nil, err
+	}
+
+	stop := func() {
+		admin.Close()
+		terminate()
+	}
+
+	return &Server{settings: cfg, admin: admin}, stop, nil
+}
+
+func (s *Server) Database(tb testing.TB) config.DB {
+	tb.Helper()
+
+	name := fmt.Sprintf("test_%d", s.next.Add(1))
+	database := pgx.Identifier{name}.Sanitize()
+
+	s.create.Lock()
+	_, err := s.admin.Exec(tb.Context(), "CREATE DATABASE "+database+" TEMPLATE "+pgx.Identifier{template}.Sanitize())
+	s.create.Unlock()
+	require.NoError(tb, err)
+
+	tb.Cleanup(func() {
+		_, err := s.admin.Exec(context.WithoutCancel(tb.Context()), "DROP DATABASE "+database+" WITH (FORCE)")
+		require.NoError(tb, err)
+	})
+
+	cfg := s.settings
+	cfg.Name = name
+
+	return cfg
 }
 
 func settings(ctx context.Context, container *tcpostgres.PostgresContainer) (config.DB, error) {
@@ -70,7 +117,6 @@ func settings(ctx context.Context, container *tcpostgres.PostgresContainer) (con
 		Port:             port.Num(),
 		User:             user,
 		Password:         password,
-		Name:             name,
 		SSLMode:          sslMode,
 		MaxConns:         10,
 		StatementTimeout: 15 * time.Second,
@@ -98,4 +144,19 @@ func migrate(ctx context.Context, container *tcpostgres.PostgresContainer) error
 
 	_, err = provider.Up(ctx)
 	return err
+}
+
+func connectAdmin(ctx context.Context, container *tcpostgres.PostgresContainer) (*pgxpool.Pool, error) {
+	dsn, err := container.ConnectionString(ctx, "sslmode="+sslMode)
+	if err != nil {
+		return nil, err
+	}
+
+	poolConfig, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		return nil, err
+	}
+	poolConfig.ConnConfig.Database = adminDatabase
+
+	return pgxpool.NewWithConfig(ctx, poolConfig)
 }
