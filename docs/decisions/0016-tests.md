@@ -9,7 +9,7 @@ Status: accepted, 2026-12-27. The e2e part comes with the frontend.
 - Mocks: mockery v3 with the matryer template, configured in `.mockery.yml`, generated into `test/mocks/` (never into package folders). Set the `XFunc` fields in `BeforeEach`, assert calls with `HaveExactElements`.
 - Integration specs:
   - files, suite files included, start with `//go:build integration`, and the suite passes `Label("integration")` to `RunSpecs`; a package is either all unit or all integration;
-  - every suite starts its own PostgreSQL with `test/postgres.Start`, which runs testcontainers with `postgres:18-alpine`, applies the embedded migrations with goose and returns `configs.DB`; suites open their pool with the real `database.NewPool`;
+  - every suite starts its own PostgreSQL with `test/postgres.Start`, which runs testcontainers with `postgres:18-alpine`, applies the embedded migrations with goose and returns `config.DB`; suites open their pool with the real `database.NewPool`;
   - specs are `Serial` and truncate the tables they use (`TRUNCATE ... CASCADE`) before each spec;
   - they never read `DB_*` from the environment and never touch a developer database.
 - `test/` holds `mocks/`, `postgres/` and, with the frontend, `e2e/` (a standalone Playwright project driving the web UI; each test creates its own user; retries only in CI, once, with a trace).

@@ -2,7 +2,7 @@
 cmd = "go build -o ./tmp/api ./cmd/api"
 entrypoint = ["./tmp/api"]
 include_ext = ["go"]
-include_dir = ["api", "cmd", "configs", "internal", "pkg"]
+include_dir = ["api", "cmd", "internal"]
 include_file = ["go.mod", "go.sum"]
 send_interrupt = true
 kill_delay = "10s"

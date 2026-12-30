@@ -10,10 +10,10 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/requestid"
 
 	"github.com/kadirdeniz/golang-base-project/api"
-	"github.com/kadirdeniz/golang-base-project/configs"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/middleware"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/problem"
-	"github.com/kadirdeniz/golang-base-project/pkg/validation"
+	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/validation"
+	"github.com/kadirdeniz/golang-base-project/internal/config"
 )
 
 type Router interface {
@@ -32,11 +32,11 @@ type Logger interface {
 // @title        Golang Base Project API
 // @version      1.0
 // @servers.url  /api/v1
-func NewServer(cfg configs.Config, logger Logger, db Pinger, routers ...Router) *fiber.App {
+func NewServer(cfg config.API, logger Logger, db Pinger, routers ...Router) *fiber.App {
 	app := fiber.New(fiber.Config{
-		ReadTimeout:       cfg.API.ReadTimeout,
-		WriteTimeout:      cfg.API.WriteTimeout,
-		IdleTimeout:       cfg.API.IdleTimeout,
+		ReadTimeout:       cfg.ReadTimeout,
+		WriteTimeout:      cfg.WriteTimeout,
+		IdleTimeout:       cfg.IdleTimeout,
 		BodyLimit:         1 << 20,
 		StreamRequestBody: true,
 		JSONEncoder: func(v any) ([]byte, error) {
@@ -53,7 +53,7 @@ func NewServer(cfg configs.Config, logger Logger, db Pinger, routers ...Router) 
 	app.Use(requestid.New())
 	app.Use(middleware.RequestLog(logger))
 	app.Use(middleware.SecurityHeaders())
-	app.Use(middleware.RequestTimeout(cfg.API.RequestTimeout))
+	app.Use(middleware.RequestTimeout(cfg.RequestTimeout))
 
 	app.Get(healthcheck.LivenessEndpoint, healthcheck.New())
 	app.Get(healthcheck.ReadinessEndpoint, healthcheck.New(healthcheck.Config{
@@ -62,7 +62,7 @@ func NewServer(cfg configs.Config, logger Logger, db Pinger, routers ...Router) 
 		},
 	}))
 
-	if cfg.API.SwaggerEnabled {
+	if cfg.SwaggerEnabled {
 		app.Use(swaggerui.New(swaggerui.Config{
 			FileContent: []byte(api.SwaggerInfo.ReadDoc()),
 			Path:        "swagger",

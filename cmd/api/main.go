@@ -10,7 +10,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/kadirdeniz/golang-base-project/configs"
+	"github.com/kadirdeniz/golang-base-project/internal/config"
 )
 
 var version = "dev"
@@ -19,7 +19,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	cfg, err := configs.Load()
+	cfg, err := config.Load()
 	if err != nil {
 		log.Fatal(err)
 	}

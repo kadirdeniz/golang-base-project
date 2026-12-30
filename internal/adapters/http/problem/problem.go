@@ -10,7 +10,7 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/requestid"
 	"github.com/gofiber/utils/v2"
 
-	"github.com/kadirdeniz/golang-base-project/pkg/validation"
+	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/validation"
 )
 
 var pointerEscaper = strings.NewReplacer("~", "~0", "/", "~1")

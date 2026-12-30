@@ -13,8 +13,8 @@ import (
 	tclog "github.com/testcontainers/testcontainers-go/log"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 
-	"github.com/kadirdeniz/golang-base-project/configs"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/database/migrations"
+	"github.com/kadirdeniz/golang-base-project/internal/config"
 )
 
 const (
@@ -25,7 +25,7 @@ const (
 	sslMode  = "disable"
 )
 
-func Start(ctx context.Context) (configs.DB, func(), error) {
+func Start(ctx context.Context) (config.DB, func(), error) {
 	tclog.SetDefault(tclog.NewNoopLogger())
 
 	container, err := tcpostgres.Run(ctx, image,
@@ -37,35 +37,35 @@ func Start(ctx context.Context) (configs.DB, func(), error) {
 	stop := func() { _ = testcontainers.TerminateContainer(container) }
 	if err != nil {
 		stop()
-		return configs.DB{}, nil, err
+		return config.DB{}, nil, err
 	}
 
 	cfg, err := settings(ctx, container)
 	if err != nil {
 		stop()
-		return configs.DB{}, nil, err
+		return config.DB{}, nil, err
 	}
 
 	if err := migrate(ctx, container); err != nil {
 		stop()
-		return configs.DB{}, nil, err
+		return config.DB{}, nil, err
 	}
 
 	return cfg, stop, nil
 }
 
-func settings(ctx context.Context, container *tcpostgres.PostgresContainer) (configs.DB, error) {
+func settings(ctx context.Context, container *tcpostgres.PostgresContainer) (config.DB, error) {
 	host, err := container.Host(ctx)
 	if err != nil {
-		return configs.DB{}, err
+		return config.DB{}, err
 	}
 
 	port, err := container.MappedPort(ctx, "5432/tcp")
 	if err != nil {
-		return configs.DB{}, err
+		return config.DB{}, err
 	}
 
-	return configs.DB{
+	return config.DB{
 		Host:             host,
 		Port:             port.Num(),
 		User:             user,

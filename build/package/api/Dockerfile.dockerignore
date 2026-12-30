@@ -3,7 +3,5 @@
 !go.sum
 !api
 !cmd
-!configs
 !internal
-!pkg
 **/*_test.go

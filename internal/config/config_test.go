@@ -1,4 +1,4 @@
-package configs_test
+package config_test
 
 import (
 	"maps"
@@ -11,7 +11,7 @@ import (
 	. "github.com/onsi/gomega"
 	"go.uber.org/zap/zapcore"
 
-	"github.com/kadirdeniz/golang-base-project/configs"
+	"github.com/kadirdeniz/golang-base-project/internal/config"
 )
 
 var validEnv = map[string]string{
@@ -53,8 +53,8 @@ var _ = Describe("Load", func() {
 	BeforeEach(setValidEnv)
 
 	It("reads every variable", func() {
-		Expect(configs.Load()).To(Equal(configs.Config{
-			API: configs.API{
+		Expect(config.Load()).To(Equal(config.Config{
+			API: config.API{
 				Port:           8080,
 				SwaggerEnabled: true,
 				ReadTimeout:    10 * time.Second,
@@ -62,7 +62,7 @@ var _ = Describe("Load", func() {
 				IdleTimeout:    2 * time.Minute,
 				RequestTimeout: 5 * time.Second,
 			},
-			DB: configs.DB{
+			DB: config.DB{
 				Host:             "localhost",
 				Port:             5432,
 				User:             "app",
@@ -72,14 +72,14 @@ var _ = Describe("Load", func() {
 				MaxConns:         10,
 				StatementTimeout: 15 * time.Second,
 			},
-			Log: configs.Log{Level: zapcore.DebugLevel, Format: "json"},
+			Log: config.Log{Level: zapcore.DebugLevel, Format: "json"},
 		}))
 	})
 
 	It("rejects an unknown log level", func() {
 		GinkgoT().Setenv("LOG_LEVEL", "loud")
 
-		_, err := configs.Load()
+		_, err := config.Load()
 		Expect(err).To(MatchError(ContainSubstring(strconv.Quote("loud"))))
 	})
 
@@ -87,7 +87,7 @@ var _ = Describe("Load", func() {
 		func(key string) {
 			Expect(os.Unsetenv(key)).To(Succeed())
 
-			_, err := configs.Load()
+			_, err := config.Load()
 			Expect(err).To(MatchError(ContainSubstring(key)))
 		},
 		variableEntries(),
@@ -97,7 +97,7 @@ var _ = Describe("Load", func() {
 		func(key string) {
 			GinkgoT().Setenv(key, "")
 
-			_, err := configs.Load()
+			_, err := config.Load()
 			Expect(err).To(MatchError(ContainSubstring(key)))
 		},
 		variableEntries(),
@@ -107,7 +107,7 @@ var _ = Describe("Load", func() {
 		func(key, value string) {
 			GinkgoT().Setenv(key, value)
 
-			_, err := configs.Load()
+			_, err := config.Load()
 			Expect(err).To(MatchError(ContainSubstring(strconv.Quote(value))))
 		},
 		Entry(nil, "API_PORT", "http"),
@@ -122,7 +122,7 @@ var _ = Describe("Load", func() {
 		func(key string) {
 			GinkgoT().Setenv(key, "soon")
 
-			_, err := configs.Load()
+			_, err := config.Load()
 			Expect(err).To(MatchError(ContainSubstring(strconv.Quote("soon"))))
 		},
 		Entry(nil, "API_READ_TIMEOUT"),
@@ -136,7 +136,7 @@ var _ = Describe("Load", func() {
 		func(key, value string) {
 			GinkgoT().Setenv(key, value)
 
-			_, err := configs.Load()
+			_, err := config.Load()
 			Expect(err).To(MatchError(ContainSubstring(key)))
 		},
 		Entry(nil, "API_REQUEST_TIMEOUT", "0s"),
@@ -148,13 +148,13 @@ var _ = Describe("Load", func() {
 	It("accepts a statement timeout of 1ms", func() {
 		GinkgoT().Setenv("DB_STATEMENT_TIMEOUT", "1ms")
 
-		Expect(configs.Load()).To(HaveField("DB.StatementTimeout", time.Millisecond))
+		Expect(config.Load()).To(HaveField("DB.StatementTimeout", time.Millisecond))
 	})
 
 	It("rejects a connection limit that is not a number", func() {
 		GinkgoT().Setenv("DB_MAX_CONNS", "many")
 
-		_, err := configs.Load()
+		_, err := config.Load()
 		Expect(err).To(MatchError(ContainSubstring(strconv.Quote("many"))))
 	})
 })

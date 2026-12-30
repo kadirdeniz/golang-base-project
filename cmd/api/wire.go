@@ -9,12 +9,12 @@ import (
 	"github.com/google/wire"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/kadirdeniz/golang-base-project/configs"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/database"
 	tododb "github.com/kadirdeniz/golang-base-project/internal/adapters/database/todo"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http"
 	httptodo "github.com/kadirdeniz/golang-base-project/internal/adapters/http/todo"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/logger"
+	"github.com/kadirdeniz/golang-base-project/internal/config"
 	"github.com/kadirdeniz/golang-base-project/internal/core/ports"
 	"github.com/kadirdeniz/golang-base-project/internal/core/services/todo"
 )
@@ -28,9 +28,9 @@ func routers(todoRouter *httptodo.Router) []http.Router {
 	return []http.Router{todoRouter}
 }
 
-func initializeAPI(ctx context.Context, cfg configs.Config) (*application, func(), error) {
+func initializeAPI(ctx context.Context, cfg config.Config) (*application, func(), error) {
 	panic(wire.Build(
-		wire.FieldsOf(new(configs.Config), "DB", "Log"),
+		wire.FieldsOf(new(config.Config), "API", "DB", "Log"),
 		logger.New,
 		database.NewPool,
 		tododb.NewRepository,

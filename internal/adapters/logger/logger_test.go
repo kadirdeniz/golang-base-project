@@ -11,8 +11,8 @@ import (
 	. "github.com/onsi/gomega"
 	"go.uber.org/zap/zapcore"
 
-	"github.com/kadirdeniz/golang-base-project/configs"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/logger"
+	"github.com/kadirdeniz/golang-base-project/internal/config"
 )
 
 var _ = Describe("Logger", func() {
@@ -48,7 +48,7 @@ var _ = Describe("Logger", func() {
 
 	DescribeTable("writes a JSON line with its key-value pairs at its level",
 		func(ctx SpecContext, write func(*logger.Logger, context.Context), level string) {
-			log, sync, err := logger.New(configs.Log{Level: zapcore.InfoLevel, Format: "json"})
+			log, sync, err := logger.New(config.Log{Level: zapcore.InfoLevel, Format: "json"})
 			Expect(err).NotTo(HaveOccurred())
 
 			write(log, ctx)
@@ -72,7 +72,7 @@ var _ = Describe("Logger", func() {
 	)
 
 	It("leaves out the levels below the configured one", func(ctx SpecContext) {
-		log, sync, err := logger.New(configs.Log{Level: zapcore.ErrorLevel, Format: "json"})
+		log, sync, err := logger.New(config.Log{Level: zapcore.ErrorLevel, Format: "json"})
 		Expect(err).NotTo(HaveOccurred())
 
 		log.Info(ctx, "Todo created")
@@ -83,7 +83,7 @@ var _ = Describe("Logger", func() {
 	})
 
 	It("writes console lines", func(ctx SpecContext) {
-		log, sync, err := logger.New(configs.Log{Level: zapcore.InfoLevel, Format: "console"})
+		log, sync, err := logger.New(config.Log{Level: zapcore.InfoLevel, Format: "console"})
 		Expect(err).NotTo(HaveOccurred())
 
 		log.Info(ctx, "Todo created", "requestId", "42")
@@ -95,7 +95,7 @@ var _ = Describe("Logger", func() {
 	})
 
 	It("rejects an unknown format", func() {
-		_, _, err := logger.New(configs.Log{Level: zapcore.InfoLevel, Format: "xml"})
+		_, _, err := logger.New(config.Log{Level: zapcore.InfoLevel, Format: "xml"})
 
 		Expect(err).To(MatchError(ContainSubstring(`"xml"`)))
 	})

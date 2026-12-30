@@ -1,4 +1,4 @@
-package configs_test
+package config_test
 
 import (
 	"testing"
@@ -9,5 +9,5 @@ import (
 
 func TestConfigs(t *testing.T) {
 	RegisterFailHandler(Fail)
-	RunSpecs(t, "Configs Load Suite")
+	RunSpecs(t, "Config Load Suite")
 }

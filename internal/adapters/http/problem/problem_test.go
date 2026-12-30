@@ -15,7 +15,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/problem"
-	"github.com/kadirdeniz/golang-base-project/pkg/validation"
+	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/validation"
 	problemmocks "github.com/kadirdeniz/golang-base-project/test/mocks/adapters/http/problem"
 )
 

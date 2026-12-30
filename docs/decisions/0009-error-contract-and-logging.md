@@ -26,4 +26,4 @@ One shape for every error keeps clients simple, and logging in one place keeps e
 
 ## Where it lives
 
-- `internal/adapters/http/problem/problem.go`, `internal/adapters/http/middleware/{requestlog,recover}.go`, `pkg/validation/validation.go`.
+- `internal/adapters/http/problem/problem.go`, `internal/adapters/http/middleware/{requestlog,recover}.go`, `internal/adapters/http/validation/validation.go`.

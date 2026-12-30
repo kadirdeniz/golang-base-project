@@ -15,4 +15,4 @@ Fiber v3 never cancels `c.Context()` on its own, so without a middleware a slow 
 
 ## Where it lives
 
-- `internal/adapters/http/middleware/timeout.go`, `internal/adapters/database/pool.go`, `configs/config.go`, `.env.development`.
+- `internal/adapters/http/middleware/timeout.go`, `internal/adapters/database/pool.go`, `internal/config/config.go`, `.env.development`.
