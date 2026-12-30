@@ -62,11 +62,12 @@ func issueCursor(t *testing.T, query string, received ports.TodoListQuery) strin
 	t.Helper()
 
 	stored := storedTodo()
+	next := &ports.TodoPosition{ID: stored.ID, CreatedAt: stored.CreatedAt}
+	if received.Sort == ports.TodoSortTitleAsc || received.Sort == ports.TodoSortTitleDesc {
+		next = &ports.TodoPosition{ID: stored.ID, Title: stored.Title}
+	}
 	service := todomocks.NewService(t)
-	service.EXPECT().List(mock.Anything, received).Return(ports.TodoPage{
-		Items: []entities.Todo{stored},
-		Next:  &ports.TodoPosition{ID: stored.ID, CreatedAt: stored.CreatedAt, Title: stored.Title},
-	}, nil).Once()
+	service.EXPECT().List(mock.Anything, received).Return(ports.TodoPage{Items: []entities.Todo{stored}, Next: next}, nil).Once()
 
 	return nextCursor(t, listTodos(t, service, query))
 }
@@ -375,7 +376,7 @@ func TestList(t *testing.T) {
 		service := todomocks.NewService(t)
 		service.EXPECT().List(mock.Anything, ports.TodoListQuery{
 			Sort:  ports.TodoSortCreatedAtDesc,
-			After: &ports.TodoPosition{ID: stored.ID, CreatedAt: stored.CreatedAt, Title: stored.Title},
+			After: &ports.TodoPosition{ID: stored.ID, CreatedAt: stored.CreatedAt},
 			Limit: 20,
 		}).Return(ports.TodoPage{Items: []entities.Todo{}}, nil).Once()
 
@@ -383,6 +384,15 @@ func TestList(t *testing.T) {
 
 		require.Equal(t, nethttp.StatusOK, resp.StatusCode)
 		require.JSONEq(t, `{"items":[],"nextCursor":null}`, resp.Body)
+	})
+
+	t.Run("reports an empty query key as unknown without a parameter", func(t *testing.T) {
+		t.Parallel()
+
+		resp := listTodos(t, todomocks.NewService(t), "?=1")
+
+		require.Equal(t, nethttp.StatusBadRequest, resp.StatusCode)
+		require.JSONEq(t, `{"type":"/problems/invalid-parameters","title":"The request parameters are not valid.","status":400,"requestId":"test-request-id","errors":[{"code":"unknown"}]}`, resp.Body)
 	})
 
 	t.Run("rejects a cursor that cannot be decoded", func(t *testing.T) {
@@ -407,6 +417,7 @@ func TestList(t *testing.T) {
 			{name: "of a createdAt sort without its creation time", sort: "createdAt", cursor: encode(`{"v":1,"sort":"createdAt","id":"01940000-0000-7000-8000-000000000000"}`)},
 			{name: "of a title sort without its title", sort: "title", cursor: encode(`{"v":1,"sort":"title","id":"01940000-0000-7000-8000-000000000000","createdAt":"2026-12-27T10:00:00Z"}`)},
 			{name: "of a -title sort with an empty title", sort: "-title", cursor: encode(`{"v":1,"sort":"-title","id":"01940000-0000-7000-8000-000000000000","title":""}`)},
+			{name: "of a title sort with a control character in the title", sort: "title", cursor: encode(`{"v":1,"sort":"title","id":"01940000-0000-7000-8000-000000000000","title":"a\u0000b"}`)},
 			{name: "of an unknown sort", cursor: encode(`{"v":1,"sort":"updatedAt","id":"01940000-0000-7000-8000-000000000000","createdAt":"2026-12-27T10:00:00Z"}`)},
 			{name: "empty", cursor: ""},
 		}

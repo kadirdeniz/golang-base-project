@@ -5,7 +5,9 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"strconv"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -197,14 +199,19 @@ func (r listRequest) toListResponse(page ports.TodoPage) (ListResponse, error) {
 		return ListResponse{Items: items}, nil
 	}
 
-	next, err := params.EncodeCursor(cursor{
+	position := cursor{
 		Version:   cursorVersion,
 		Sort:      r.sort,
 		Completed: r.completed,
 		ID:        page.Next.ID,
-		CreatedAt: page.Next.CreatedAt,
-		Title:     page.Next.Title,
-	})
+	}
+	if sort := listSorts[r.sort]; sort == ports.TodoSortTitleAsc || sort == ports.TodoSortTitleDesc {
+		position.Title = page.Next.Title
+	} else {
+		position.CreatedAt = page.Next.CreatedAt
+	}
+
+	next, err := params.EncodeCursor(position)
 	if err != nil {
 		return ListResponse{}, err
 	}
@@ -223,7 +230,7 @@ func (c cursor) valid() bool {
 		return false
 	}
 	if sort == ports.TodoSortTitleAsc || sort == ports.TodoSortTitleDesc {
-		return c.Title != ""
+		return c.Title != "" && !strings.ContainsFunc(c.Title, unicode.IsControl)
 	}
 
 	return !c.CreatedAt.IsZero()
