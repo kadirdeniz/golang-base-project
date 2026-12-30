@@ -179,13 +179,39 @@ func TestUpdate(t *testing.T) {
 		t.Parallel()
 
 		title := strings.Repeat("ğ", 200)
-		stored := storedTodo()
+		updated := storedTodo()
+		updated.Title = title
 		service := todomocks.NewService(t)
-		service.EXPECT().Update(mock.Anything, stored.ID, coretodo.UpdateInput{Title: &title}).Return(stored, nil).Once()
+		service.EXPECT().Update(mock.Anything, updated.ID, coretodo.UpdateInput{Title: &title}).Return(updated, nil).Once()
 
 		resp := patchTodo(t, service, `{"title":"`+title+`"}`, mergePatchJSON)
 
 		require.Equal(t, nethttp.StatusOK, resp.StatusCode)
+		require.JSONEq(t, `{"id":"`+updated.ID+`","title":"`+title+`","completed":false,"createdAt":"2026-12-27T10:00:00Z","updatedAt":"2026-12-27T10:00:00Z"}`, resp.Body)
+	})
+
+	t.Run("rejects a body that is not an object", func(t *testing.T) {
+		t.Parallel()
+
+		tests := []struct {
+			name string
+			body string
+		}{
+			{name: "null", body: `null`},
+			{name: "an array", body: `[]`},
+			{name: "a string", body: `"Buy milk"`},
+		}
+
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				t.Parallel()
+
+				resp := patchTodo(t, todomocks.NewService(t), tt.body, mergePatchJSON)
+
+				require.Equal(t, nethttp.StatusUnprocessableEntity, resp.StatusCode)
+				require.JSONEq(t, `{"type":"/problems/validation-error","title":"Your request is not valid.","status":422,"requestId":"test-request-id","errors":[{"pointer":"#","code":"invalid"}]}`, resp.Body)
+			})
+		}
 	})
 
 	t.Run("rejects a completion that is not a boolean", func(t *testing.T) {

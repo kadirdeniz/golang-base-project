@@ -1,6 +1,9 @@
 package todo
 
 import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -11,6 +14,8 @@ import (
 	coretodo "github.com/kadirdeniz/golang-base-project/internal/core/services/todo"
 )
 
+var errNullPatch = errors.New("a merge patch must be a JSON object")
+
 type CreateRequest struct {
 	Title string `json:"title" validate:"required,notblank,nocontrol,max=200"`
 }
@@ -19,6 +24,8 @@ type UpdateRequest struct {
 	Title     patch.Field[string] `json:"title" swaggertype:"string" maxLength:"200"`
 	Completed patch.Field[bool]   `json:"completed" swaggertype:"boolean"`
 }
+
+type updateRequest UpdateRequest
 
 type updateTitle struct {
 	Title string `json:"title" validate:"required,notblank,nocontrol,max=200"`
@@ -32,7 +39,19 @@ type Response struct {
 	UpdatedAt time.Time `json:"updatedAt" format:"date-time"`
 }
 
-func (r UpdateRequest) toInput(validator fiber.StructValidator) (coretodo.UpdateInput, error) {
+func (r *UpdateRequest) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	if dec.PeekKind() == jsontext.KindNull {
+		if _, err := dec.ReadToken(); err != nil {
+			return err
+		}
+
+		return errNullPatch
+	}
+
+	return json.UnmarshalDecode(dec, (*updateRequest)(r))
+}
+
+func (r *UpdateRequest) toInput(validator fiber.StructValidator) (coretodo.UpdateInput, error) {
 	var nulls validation.Errors
 	if r.Title.Null {
 		nulls = append(nulls, validation.FieldError{Path: []string{"title"}, Code: "required"})
