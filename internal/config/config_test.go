@@ -153,18 +153,18 @@ func TestParse(t *testing.T) {
 	t.Run("names a timeout that cannot be applied", func(t *testing.T) {
 		t.Parallel()
 
-		for _, tc := range []struct{ key, value string }{
-			{"API_REQUEST_TIMEOUT", "0s"},
-			{"API_REQUEST_TIMEOUT", "-1s"},
-			{"DB_STATEMENT_TIMEOUT", "0s"},
-			{"DB_STATEMENT_TIMEOUT", "999us"},
+		for _, tc := range []struct{ key, value, want string }{
+			{"API_REQUEST_TIMEOUT", "0s", "invalid API_REQUEST_TIMEOUT 0s: must be positive"},
+			{"API_REQUEST_TIMEOUT", "-1s", "invalid API_REQUEST_TIMEOUT -1s: must be positive"},
+			{"DB_STATEMENT_TIMEOUT", "0s", "invalid DB_STATEMENT_TIMEOUT 0s: must be at least 1ms"},
+			{"DB_STATEMENT_TIMEOUT", "999us", "invalid DB_STATEMENT_TIMEOUT 999µs: must be at least 1ms"},
 		} {
 			t.Run(tc.key+" "+tc.value, func(t *testing.T) {
 				t.Parallel()
 
 				_, err := config.Parse(environmentWith(map[string]string{tc.key: tc.value}))
 
-				require.ErrorContains(t, err, tc.key)
+				require.EqualError(t, err, tc.want)
 			})
 		}
 	})

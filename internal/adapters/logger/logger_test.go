@@ -114,6 +114,6 @@ func TestLogger(t *testing.T) {
 		var output bytes.Buffer
 		_, _, err := logger.NewWithOutput(config.Log{Level: zapcore.InfoLevel, Format: "xml"}, &output)
 
-		require.ErrorContains(t, err, `"xml"`)
+		require.EqualError(t, err, `unknown log format "xml"`)
 	})
 }
