@@ -8,7 +8,6 @@ linters:
   enable:
     - bodyclose
     - errorlint
-    - ginkgolinter
     - gosec
     - misspell
     - nilerr
@@ -40,12 +39,6 @@ linters:
       analyze-types: true
     revive:
       enable-default-rules: true
-      rules:
-        - name: dot-imports
-          arguments:
-            - allowed-packages:
-                - github.com/onsi/ginkgo/v2
-                - github.com/onsi/gomega
   exclusions:
     presets:
       - comments

@@ -1,4 +1,6 @@
 template: testify
+template-data:
+  unroll-variadic: false
 dir: 'test/mocks/{{ .InterfaceDirRelative | trimPrefix "internal/" }}'
 filename: mocks.go
 pkgname: '{{ .SrcPackageName }}mocks'
@@ -8,22 +10,13 @@ packages:
     interfaces:
       TodoRepository:
   github.com/kadirdeniz/golang-base-project/internal/adapters/http:
-    config:
-      template-data:
-        unroll-variadic: false
     interfaces:
       Logger:
       Pinger:
   github.com/kadirdeniz/golang-base-project/internal/adapters/http/middleware:
-    config:
-      template-data:
-        unroll-variadic: false
     interfaces:
       Logger:
   github.com/kadirdeniz/golang-base-project/internal/adapters/http/problem:
-    config:
-      template-data:
-        unroll-variadic: false
     interfaces:
       Logger:
   github.com/kadirdeniz/golang-base-project/internal/adapters/http/todo:
