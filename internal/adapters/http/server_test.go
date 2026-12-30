@@ -2,7 +2,6 @@ package http_test
 
 import (
 	"errors"
-	"io"
 	nethttp "net/http"
 	"net/http/httptest"
 	"slices"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http"
 	"github.com/kadirdeniz/golang-base-project/internal/config"
+	"github.com/kadirdeniz/golang-base-project/test/fibertest"
 	httpmocks "github.com/kadirdeniz/golang-base-project/test/mocks/adapters/http"
 )
 
@@ -48,31 +48,12 @@ func (f routerFunc) Register(router fiber.Router) {
 	f(router)
 }
 
-type reply struct {
-	StatusCode int
-	Header     nethttp.Header
-	Body       string
-}
-
-func send(t *testing.T, app *fiber.App, req *nethttp.Request) reply {
-	t.Helper()
-
-	resp, err := app.Test(req, fiber.TestConfig{Timeout: 10 * time.Second, FailOnTimeout: true})
-	require.NoError(t, err)
-
-	content, readErr := io.ReadAll(resp.Body)
-	require.NoError(t, readErr)
-	require.NoError(t, resp.Body.Close())
-
-	return reply{StatusCode: resp.StatusCode, Header: resp.Header, Body: string(content)}
-}
-
-func get(t *testing.T, cfg config.API, logger *httpmocks.Logger, db *httpmocks.Pinger, path string, routers ...http.Router) reply {
+func get(t *testing.T, cfg config.API, logger *httpmocks.Logger, db *httpmocks.Pinger, path string, routers ...http.Router) fibertest.Reply {
 	t.Helper()
 
 	req := httptest.NewRequestWithContext(t.Context(), nethttp.MethodGet, path, nil)
 
-	return send(t, http.NewServer(cfg, logger, db, routers...), req)
+	return fibertest.Send(t, http.NewServer(cfg, logger, db, routers...), req)
 }
 
 func withPath(path string) any {
@@ -219,14 +200,14 @@ func TestNewServer(t *testing.T) {
 	t.Run("body limit", func(t *testing.T) {
 		t.Parallel()
 
-		post := func(t *testing.T, title string) reply {
+		post := func(t *testing.T, title string) fibertest.Reply {
 			t.Helper()
 
 			req := httptest.NewRequestWithContext(t.Context(), nethttp.MethodPost, "/api/v1/bind", strings.NewReader(`{"title":"`+title+`"}`))
 			req.Header.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
 			req.Header.Set(fiber.HeaderXRequestID, "test-request-id")
 
-			return send(t, http.NewServer(config.API{}, requestLogger(t, "/api/v1/bind"), httpmocks.NewPinger(t), bindRouter{}), req)
+			return fibertest.Send(t, http.NewServer(config.API{}, requestLogger(t, "/api/v1/bind"), httpmocks.NewPinger(t), bindRouter{}), req)
 		}
 
 		t.Run("answers a body over 1 MiB with 413 problem details", func(t *testing.T) {

@@ -11,7 +11,13 @@ import (
 
 	tododb "github.com/kadirdeniz/golang-base-project/internal/adapters/database/todo"
 	"github.com/kadirdeniz/golang-base-project/internal/core/entities"
+	"github.com/kadirdeniz/golang-base-project/test/postgres"
 )
+
+func TestMain(m *testing.M) {
+	time.Local = time.FixedZone("TRT", 3*60*60)
+	postgres.Main(m)
+}
 
 func TestRepository_Create(t *testing.T) {
 	t.Parallel()
@@ -19,7 +25,7 @@ func TestRepository_Create(t *testing.T) {
 	t.Run("stores an open todo and returns the database timestamps", func(t *testing.T) {
 		t.Parallel()
 
-		pool := newPool(t)
+		pool := postgres.Pool(t)
 		todo := entities.NewTodo().WithTitle("Buy milk")
 
 		got, err := tododb.NewRepository(pool).Create(t.Context(), todo)
@@ -39,7 +45,7 @@ func TestRepository_Create(t *testing.T) {
 	t.Run("stores the completion time of a completed todo", func(t *testing.T) {
 		t.Parallel()
 
-		pool := newPool(t)
+		pool := postgres.Pool(t)
 		todo := entities.NewTodo().WithTitle("Buy milk")
 		todo.CompletedAt = time.Now().UTC().Truncate(time.Microsecond)
 
@@ -52,7 +58,7 @@ func TestRepository_Create(t *testing.T) {
 	t.Run("returns times in UTC whatever the process time zone", func(t *testing.T) {
 		t.Parallel()
 
-		pool := newPool(t)
+		pool := postgres.Pool(t)
 		todo := entities.NewTodo().WithTitle("Buy milk")
 		todo.CompletedAt = time.Now().UTC().Truncate(time.Microsecond)
 
@@ -67,7 +73,7 @@ func TestRepository_Create(t *testing.T) {
 	t.Run("returns an error matching context.DeadlineExceeded when the deadline has passed", func(t *testing.T) {
 		t.Parallel()
 
-		pool := newPool(t)
+		pool := postgres.Pool(t)
 		expired, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
 		defer cancel()
 

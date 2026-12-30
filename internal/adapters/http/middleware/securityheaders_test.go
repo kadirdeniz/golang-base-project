@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/middleware"
+	"github.com/kadirdeniz/golang-base-project/test/fibertest"
 )
 
 func TestSecurityHeaders(t *testing.T) {
@@ -36,7 +37,7 @@ func TestSecurityHeaders(t *testing.T) {
 				app.Use(middleware.SecurityHeaders())
 				app.Get("/ping", func(c fiber.Ctx) error { return c.SendString("pong") })
 
-				resp := send(t, app, httptest.NewRequestWithContext(t.Context(), nethttp.MethodGet, "/ping", nil))
+				resp := fibertest.Send(t, app, httptest.NewRequestWithContext(t.Context(), nethttp.MethodGet, "/ping", nil))
 
 				require.Equal(t, tt.value, resp.Header.Get(tt.header))
 				require.Equal(t, "pong", resp.Body)

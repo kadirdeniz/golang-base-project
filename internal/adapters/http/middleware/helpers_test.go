@@ -2,38 +2,16 @@ package middleware_test
 
 import (
 	"context"
-	"io"
-	nethttp "net/http"
 	"reflect"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	middlewaremocks "github.com/kadirdeniz/golang-base-project/test/mocks/adapters/http/middleware"
+	"github.com/kadirdeniz/golang-base-project/test/fibertest"
 )
-
-type reply struct {
-	StatusCode int
-	Header     nethttp.Header
-	Body       string
-}
-
-func send(t *testing.T, app *fiber.App, req *nethttp.Request) reply {
-	t.Helper()
-
-	resp, err := app.Test(req, fiber.TestConfig{Timeout: 10 * time.Second, FailOnTimeout: true})
-	require.NoError(t, err)
-
-	content, readErr := io.ReadAll(resp.Body)
-	require.NoError(t, readErr)
-	require.NoError(t, resp.Body.Close())
-
-	return reply{StatusCode: resp.StatusCode, Header: resp.Header, Body: string(content)}
-}
 
 func argsMatching(want ...any) any {
 	return mock.MatchedBy(func(args []any) bool {
@@ -58,12 +36,6 @@ func argsMatching(want ...any) any {
 	})
 }
 
-func expectPanicLogged(logger *middlewaremocks.Logger) {
-	logger.EXPECT().Error(mock.Anything, "Panic recovered", mock.MatchedBy(func(args []any) bool {
-		return len(args) == 10
-	})).Once()
-}
-
 func nonEmptyString(v any) bool {
 	text, ok := v.(string)
 	return ok && text != ""
@@ -77,7 +49,7 @@ func (l *loggedID) capture(_ context.Context, _ string, args ...any) {
 	l.value.Store(args[1])
 }
 
-func (l *loggedID) require(t *testing.T, resp reply) {
+func (l *loggedID) require(t *testing.T, resp fibertest.Reply) {
 	t.Helper()
 
 	require.Equal(t, resp.Header.Get(fiber.HeaderXRequestID), l.value.Load())

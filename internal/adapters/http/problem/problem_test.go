@@ -5,12 +5,10 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"io"
 	nethttp "net/http"
 	"net/http/httptest"
 	"reflect"
 	"testing"
-	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/requestid"
@@ -19,16 +17,11 @@ import (
 
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/problem"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/validation"
+	"github.com/kadirdeniz/golang-base-project/test/fibertest"
 	problemmocks "github.com/kadirdeniz/golang-base-project/test/mocks/adapters/http/problem"
 )
 
-type reply struct {
-	StatusCode int
-	Header     nethttp.Header
-	Body       string
-}
-
-func serve(t *testing.T, logger *problemmocks.Logger, err error) reply {
+func serve(t *testing.T, logger *problemmocks.Logger, err error) fibertest.Reply {
 	t.Helper()
 
 	app := fiber.New(fiber.Config{ErrorHandler: problem.NewErrorHandler(logger)})
@@ -38,17 +31,10 @@ func serve(t *testing.T, logger *problemmocks.Logger, err error) reply {
 	req := httptest.NewRequestWithContext(t.Context(), nethttp.MethodGet, "/fail", nil)
 	req.Header.Set(fiber.HeaderXRequestID, "test-request-id")
 
-	resp, testErr := app.Test(req, fiber.TestConfig{Timeout: 10 * time.Second, FailOnTimeout: true})
-	require.NoError(t, testErr)
-
-	content, readErr := io.ReadAll(resp.Body)
-	require.NoError(t, readErr)
-	require.NoError(t, resp.Body.Close())
-
-	return reply{StatusCode: resp.StatusCode, Header: resp.Header, Body: string(content)}
+	return fibertest.Send(t, app, req)
 }
 
-func requireProblem(t *testing.T, resp reply, status int, want string) {
+func requireProblem(t *testing.T, resp fibertest.Reply, status int, want string) {
 	t.Helper()
 
 	require.Equal(t, status, resp.StatusCode)

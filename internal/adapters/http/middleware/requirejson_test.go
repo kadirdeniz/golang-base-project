@@ -10,16 +10,17 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/middleware"
+	"github.com/kadirdeniz/golang-base-project/test/fibertest"
 )
 
-func serveRequireJSON(t *testing.T, req *nethttp.Request) reply {
+func serveRequireJSON(t *testing.T, req *nethttp.Request) fibertest.Reply {
 	t.Helper()
 
 	app := fiber.New()
 	app.Use(middleware.RequireJSON())
 	app.All("/todos", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusNoContent) })
 
-	return send(t, app, req)
+	return fibertest.Send(t, app, req)
 }
 
 func TestRequireJSON(t *testing.T) {

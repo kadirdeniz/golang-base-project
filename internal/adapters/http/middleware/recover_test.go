@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/middleware"
+	"github.com/kadirdeniz/golang-base-project/test/fibertest"
 	middlewaremocks "github.com/kadirdeniz/golang-base-project/test/mocks/adapters/http/middleware"
 )
 
@@ -31,6 +32,12 @@ func newRecoverRequest(t *testing.T, path string) *nethttp.Request {
 	return httptest.NewRequestWithContext(t.Context(), nethttp.MethodGet, path, nil)
 }
 
+func expectPanicLogged(logger *middlewaremocks.Logger) {
+	logger.EXPECT().Error(mock.Anything, "Panic recovered", mock.MatchedBy(func(args []any) bool {
+		return len(args) == 10
+	})).Once()
+}
+
 func TestRecover(t *testing.T) {
 	t.Parallel()
 
@@ -40,7 +47,7 @@ func TestRecover(t *testing.T) {
 		logger := middlewaremocks.NewLogger(t)
 		expectPanicLogged(logger)
 
-		resp := send(t, newRecoverApp(logger), newRecoverRequest(t, "/panic"))
+		resp := fibertest.Send(t, newRecoverApp(logger), newRecoverRequest(t, "/panic"))
 
 		require.Equal(t, nethttp.StatusInternalServerError, resp.StatusCode)
 		require.Equal(t, "Internal Server Error", resp.Body)
@@ -62,7 +69,7 @@ func TestRecover(t *testing.T) {
 			},
 		)).Run(id.capture).Once()
 
-		id.require(t, send(t, newRecoverApp(logger), newRecoverRequest(t, "/panic")))
+		id.require(t, fibertest.Send(t, newRecoverApp(logger), newRecoverRequest(t, "/panic")))
 	})
 
 	t.Run("leaves a request without a panic alone", func(t *testing.T) {
@@ -70,6 +77,6 @@ func TestRecover(t *testing.T) {
 
 		logger := middlewaremocks.NewLogger(t)
 
-		require.Equal(t, "pong", send(t, newRecoverApp(logger), newRecoverRequest(t, "/ping")).Body)
+		require.Equal(t, "pong", fibertest.Send(t, newRecoverApp(logger), newRecoverRequest(t, "/ping")).Body)
 	})
 }

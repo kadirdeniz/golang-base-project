@@ -5,6 +5,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"os"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -19,6 +20,7 @@ import (
 	tclog "github.com/testcontainers/testcontainers-go/log"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 
+	"github.com/kadirdeniz/golang-base-project/internal/adapters/database"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/database/migrations"
 	"github.com/kadirdeniz/golang-base-project/internal/config"
 )
@@ -32,14 +34,47 @@ const (
 	sslMode       = "disable"
 )
 
-type Server struct {
-	settings config.DB
-	admin    *pgxpool.Pool
-	create   sync.Mutex
-	next     atomic.Int64
+var current *server
+
+type server struct {
+	base   config.DB
+	admin  *pgxpool.Pool
+	create sync.Mutex
+	next   atomic.Int64
 }
 
-func Start(ctx context.Context) (*Server, func(), error) {
+func Main(m *testing.M) {
+	os.Exit(run(m))
+}
+
+func Pool(tb testing.TB) *pgxpool.Pool {
+	tb.Helper()
+
+	require.NotNil(tb, current, "postgres.Main must run from the package's TestMain")
+
+	pool, closePool, err := database.NewPool(tb.Context(), current.database(tb))
+	require.NoError(tb, err)
+	tb.Cleanup(closePool)
+
+	require.NoError(tb, pool.Ping(tb.Context()))
+
+	return pool
+}
+
+func run(m *testing.M) int {
+	started, stop, err := start(context.Background())
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer stop()
+
+	current = started
+
+	return m.Run()
+}
+
+func start(ctx context.Context) (*server, func(), error) {
 	tclog.SetDefault(tclog.NewNoopLogger())
 
 	container, err := tcpostgres.Run(ctx, image,
@@ -76,26 +111,26 @@ func Start(ctx context.Context) (*Server, func(), error) {
 		terminate()
 	}
 
-	return &Server{settings: cfg, admin: admin}, stop, nil
+	return &server{base: cfg, admin: admin}, stop, nil
 }
 
-func (s *Server) Database(tb testing.TB) config.DB {
+func (s *server) database(tb testing.TB) config.DB {
 	tb.Helper()
 
 	name := fmt.Sprintf("test_%d", s.next.Add(1))
-	database := pgx.Identifier{name}.Sanitize()
+	quoted := pgx.Identifier{name}.Sanitize()
 
 	s.create.Lock()
-	_, err := s.admin.Exec(tb.Context(), "CREATE DATABASE "+database+" TEMPLATE "+pgx.Identifier{template}.Sanitize())
+	_, err := s.admin.Exec(tb.Context(), "CREATE DATABASE "+quoted+" TEMPLATE "+pgx.Identifier{template}.Sanitize())
 	s.create.Unlock()
 	require.NoError(tb, err)
 
 	tb.Cleanup(func() {
-		_, err := s.admin.Exec(context.WithoutCancel(tb.Context()), "DROP DATABASE "+database+" WITH (FORCE)")
+		_, err := s.admin.Exec(context.WithoutCancel(tb.Context()), "DROP DATABASE "+quoted+" WITH (FORCE)")
 		require.NoError(tb, err)
 	})
 
-	cfg := s.settings
+	cfg := s.base
 	cfg.Name = name
 
 	return cfg

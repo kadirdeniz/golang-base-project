@@ -13,10 +13,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/middleware"
+	"github.com/kadirdeniz/golang-base-project/test/fibertest"
 	middlewaremocks "github.com/kadirdeniz/golang-base-project/test/mocks/adapters/http/middleware"
 )
 
-func serveRequestLog(t *testing.T, logger *middlewaremocks.Logger, errorHandler fiber.ErrorHandler, path string) reply {
+func serveRequestLog(t *testing.T, logger *middlewaremocks.Logger, errorHandler fiber.ErrorHandler, path string) fibertest.Reply {
 	t.Helper()
 
 	app := fiber.New(fiber.Config{ErrorHandler: errorHandler})
@@ -27,7 +28,7 @@ func serveRequestLog(t *testing.T, logger *middlewaremocks.Logger, errorHandler 
 	app.Get(healthcheck.LivenessEndpoint, healthcheck.New())
 	app.Get(healthcheck.ReadinessEndpoint, healthcheck.New())
 
-	return send(t, app, httptest.NewRequestWithContext(t.Context(), nethttp.MethodGet, path, nil))
+	return fibertest.Send(t, app, httptest.NewRequestWithContext(t.Context(), nethttp.MethodGet, path, nil))
 }
 
 func TestRequestLog(t *testing.T) {

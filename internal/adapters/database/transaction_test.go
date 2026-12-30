@@ -11,12 +11,13 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/database"
+	"github.com/kadirdeniz/golang-base-project/test/postgres"
 )
 
 func newProbePool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 
-	pool := newPool(t)
+	pool := postgres.Pool(t)
 	_, err := pool.Exec(t.Context(), "CREATE TABLE transaction_probe (id int PRIMARY KEY)")
 	require.NoError(t, err)
 
