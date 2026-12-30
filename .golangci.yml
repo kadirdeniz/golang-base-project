@@ -134,3 +134,14 @@ linters:
           - testpackage
           - tparallel
           - usetesting
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    gofumpt:
+      module-path: github.com/kadirdeniz/golang-base-project
+    goimports:
+      local-prefixes:
+        - github.com/kadirdeniz/golang-base-project
