@@ -26,6 +26,7 @@ This repository is a reference project: a deliberately small todo app (Go API, P
 - Generate: `make generate` (OpenAPI, Wire, mocks); never edit generated files.
 - Check: `make fmt`, `make lint`, `make test-unit`, `make test-integration`, `make test`, `make build`.
 - Done means `make fmt`, `make lint`, `make test` and `make build` pass, `make generate` leaves `git status` clean, govulncheck finds nothing, an API change is smoke-tested with `make dev`, and every new decision is recorded (0001, 0017).
+- Web: `make web-install`, `make web-dev` (the checkout's web port), `make web-lint`, `make web-test`, `make web-build`; `pnpm --dir web format` applies Prettier. A web change is done when `make web-lint`, `make web-test` and `make web-build` pass and both themes and both locales have been looked at with `make web-dev` (0020).
 
 ## Decisions
 
@@ -48,6 +49,7 @@ This repository is a reference project: a deliberately small todo app (Go API, P
 - [0017](docs/decisions/0017-toolchain-and-generated-code.md) Toolchain and generated code: Go 1.27.5, tool install paths, generated files committed.
 - [0018](docs/decisions/0018-overnight-runs.md) Overnight runs: approve in the evening, run unattended, a pull request (or a draft with the blocker) in the morning.
 - [0019](docs/decisions/0019-list-api-contract.md) List API contract: page-based pagination (`page`, `limit`, `sort`, `order`, filters) bound by Fiber with typed members, `{items, page, limit, total}`, a default order per sort, unknown parameters ignored and invalid ones a 422 with `parameter`, a 404 for a malformed or missing id.
+- [0020](docs/decisions/0020-web-foundation.md) Web foundation: Next.js 16 with shadcn (Base UI), next-intl (`en`, `tr` in the URL), next-themes, a deep teal OKLCH palette, Bulletproof React folders with ESLint-enforced import direction and kebab-case names, Vitest, the `web-*` make targets.
 
 ## Open topics
 
@@ -58,4 +60,4 @@ Not decided yet, so not recorded; ask the owner instead of guessing (0001):
 - Whether the OpenAPI marks response members `required` (decide with the web app) (0019).
 - ETag and `If-Match` for lost updates (0019).
 
-Later steps: CI workflows and branch rulesets; lefthook, cocogitto and the depguard configuration; one install path for all tools; the future of Wire and swag v2 (including the OpenAPI 3.1 null form `type: [T, "null"]`, which swag v2 rc6 cannot write, 0019); per-layer rules in `.claude/rules/`, skills and agents; the frontend.
+Later steps: CI workflows and branch rulesets; lefthook, cocogitto and the depguard configuration; one install path for all tools; the future of Wire and swag v2 (including the OpenAPI 3.1 null form `type: [T, "null"]`, which swag v2 rc6 cannot write, 0019); per-layer rules in `.claude/rules/`, skills and agents.

@@ -1,6 +1,6 @@
 # 0007. Layout and stack
 
-Status: accepted, 2026-12-27; configuration moved to `internal/config` and `pkg` removed, 2026-12-30; tests moved from Ginkgo and Gomega to testify, 2026-12-30.
+Status: accepted, 2026-12-27; configuration moved to `internal/config` and `pkg` removed, 2026-12-30; tests moved from Ginkgo and Gomega to testify, 2026-12-30; the web app started in `web`, 2027-01-01.
 
 ## Decision
 
@@ -9,7 +9,7 @@ Status: accepted, 2026-12-27; configuration moved to `internal/config` and `pkg`
   - `internal/core/entities`, `internal/core/ports`, `internal/core/services/<service>`: the core.
   - `internal/adapters/{http,database,logger}`: adapters; the HTTP layer has one package per route group (`router.go`, `handler.go`, `dto.go`), the database layer one package per entity (`schema.go`, `mapper.go`, `repository.go`).
   - `internal/config`: the configuration code, loaded from the environment with caarlos0/env; one struct per section (`API`, `DB`, `Log`).
-  - `api` (generated OpenAPI), `build/package`, `deployments`, `scripts`, `test` (0016); `web` for the frontend later.
+  - `api` (generated OpenAPI), `build/package`, `deployments`, `scripts`, `test` (0016); `web` for the Next.js web app, whose stack and structure are in 0020.
 - Every Go package lives under `internal/`. `pkg/` is only for code that other repositories import, and there is none. `configs/` is only for configuration file templates or default configuration files, and there are none; configuration code is not configuration files.
 - Configuration belongs to the composition root: `cmd/<binary>` loads it and Wire hands each adapter's constructor only its own section (`database.NewPool(config.DB)`, `http.NewServer(config.API, ...)`, `logger.New(config.Log)`). Later binaries share `internal/config` and load their own sections.
 - The core imports nothing from `internal/adapters`, `internal/config`, Fiber, pgx or other infrastructure; a value a use case needs is a constructor parameter. Interfaces are declared where they are consumed; the core's ports are shared by its services.
