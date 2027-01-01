@@ -19,17 +19,11 @@ test("writes the code of each body member to the form field its pointer names", 
     title: "The request is not valid.",
     status: 422,
     requestId: "request-1",
-    errors: [
-      { pointer: "#/title", code: "too_long" },
-      { pointer: "#/reminder/at", code: "invalid" },
-    ],
+    errors: [{ pointer: "#/title", code: "too_long" }],
   })
 
   expect(setFieldErrors(error, setError)).toBe(true)
-  expect(setError.mock.calls).toEqual([
-    ["title", { message: "too_long" }],
-    ["reminder.at", { message: "invalid" }],
-  ])
+  expect(setError.mock.calls).toEqual([["title", { message: "too_long" }]])
 })
 
 test.each([

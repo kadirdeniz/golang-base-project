@@ -30,7 +30,7 @@ export function setFieldErrors<T extends FieldValues>(
   let written = false
   for (const { pointer, code } of error.problem.errors ?? []) {
     if (pointer?.startsWith("#/")) {
-      setError(pointer.slice(2).replaceAll("/", ".") as Path<T>, {
+      setError(pointer.slice(2) as Path<T>, {
         message: code,
       })
       written = true

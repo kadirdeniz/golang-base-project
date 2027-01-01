@@ -2,7 +2,6 @@
 
 import { Trash2 } from "lucide-react"
 import { useTranslations } from "next-intl"
-import { useState } from "react"
 import { toast } from "sonner"
 
 import {
@@ -27,10 +26,9 @@ export function DeleteTodo({
 }) {
   const t = useTranslations("todos.delete")
   const deleteTodo = useDeleteTodo()
-  const [open, setOpen] = useState(false)
 
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
+    <AlertDialog>
       <AlertDialogTrigger
         render={
           <Button
@@ -57,7 +55,6 @@ export function DeleteTodo({
             disabled={deleteTodo.isPending}
             onClick={() =>
               deleteTodo.mutate(todo.id, {
-                onSuccess: () => setOpen(false),
                 onError: () => toast.error(t("failed")),
               })
             }
