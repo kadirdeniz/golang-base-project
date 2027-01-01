@@ -1,16 +1,12 @@
 {
   "app": {
     "name": "Todos",
-    "description": "Keep track of what needs doing, one task at a time."
+    "description": "Keep track of what needs doing, one task at a time.",
+    "notifications": "Notifications",
+    "navigation": "Main"
   },
   "home": {
-    "primary": "Get started",
-    "secondary": "Learn more",
-    "card": {
-      "title": "Coming soon",
-      "description": "Your todos will live here.",
-      "content": "Soon you will add, edit and check off your todos on this page."
-    }
+    "open": "Open my todos"
   },
   "themeToggle": {
     "label": "Change theme",
@@ -21,5 +17,65 @@
   "localeSwitcher": {
     "label": "Change language",
     "locale": "{locale, select, en {English} tr {Türkçe} other {Unknown}}"
+  },
+  "todos": {
+    "title": "My todos",
+    "titleError": "{code, select, required {Enter a title.} too_long {Keep the title to 200 characters or fewer.} other {This title cannot be saved.}}",
+    "create": {
+      "label": "New todo",
+      "placeholder": "What needs doing?",
+      "submit": "Add",
+      "failed": "The todo could not be added. Try again."
+    },
+    "toolbar": {
+      "filter": "Show",
+      "all": "All",
+      "active": "Active",
+      "completed": "Completed",
+      "sort": "Sort by",
+      "createdAt": "Date added",
+      "title": "Title",
+      "order": "Order:",
+      "orders": {
+        "createdAt": "{order, select, asc {Oldest first} other {Newest first}}",
+        "title": "{order, select, asc {A to Z} other {Z to A}}"
+      }
+    },
+    "list": {
+      "label": "Todos",
+      "added": "Added {date}",
+      "edit": "Edit “{title}”",
+      "count": "{total, plural, one {# todo} other {# todos}}",
+      "emptyTitle": "{filter, select, active {Nothing left to do} completed {Nothing completed yet} other {No todos yet}}",
+      "emptyDescription": "{filter, select, active {Every todo is done.} completed {Check off a todo and it shows up here.} other {Add your first one above.}}",
+      "pastLastTitle": "This page is empty",
+      "pastLastDescription": "{pageCount, plural, one {There is only one page.} other {There are only # pages.}}",
+      "errorTitle": "Your todos could not be loaded",
+      "errorDescription": "Check your connection and try again.",
+      "retry": "Try again",
+      "toggleFailed": "The todo could not be updated. Try again."
+    },
+    "edit": {
+      "label": "Title",
+      "save": "Save",
+      "cancel": "Cancel",
+      "failed": "The title could not be saved. Try again."
+    },
+    "delete": {
+      "trigger": "Delete “{title}”",
+      "title": "Delete this todo?",
+      "description": "“{title}” will be deleted. This cannot be undone.",
+      "confirm": "Delete",
+      "cancel": "Cancel",
+      "failed": "The todo could not be deleted. Try again."
+    },
+    "pagination": {
+      "label": "Pages",
+      "previous": "Previous",
+      "next": "Next",
+      "previousLabel": "Go to the previous page",
+      "nextLabel": "Go to the next page",
+      "page": "Page {page}"
+    }
   }
 }

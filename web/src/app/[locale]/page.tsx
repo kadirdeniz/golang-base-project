@@ -1,13 +1,8 @@
+import { ArrowRight } from "lucide-react"
 import { useTranslations } from "next-intl"
 
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Link } from "@/lib/i18n/navigation"
 
 export default function HomePage() {
   const t = useTranslations()
@@ -21,20 +16,17 @@ export default function HomePage() {
         <p className="max-w-prose text-lg text-muted-foreground">
           {t("app.description")}
         </p>
-        <div className="flex flex-wrap gap-3">
-          <Button size="lg">{t("home.primary")}</Button>
-          <Button size="lg" variant="secondary">
-            {t("home.secondary")}
+        <div>
+          <Button
+            size="lg"
+            nativeButton={false}
+            render={<Link href="/todos" />}
+          >
+            {t("home.open")}
+            <ArrowRight data-icon="inline-end" />
           </Button>
         </div>
       </section>
-      <Card className="max-w-md">
-        <CardHeader>
-          <CardTitle>{t("home.card.title")}</CardTitle>
-          <CardDescription>{t("home.card.description")}</CardDescription>
-        </CardHeader>
-        <CardContent>{t("home.card.content")}</CardContent>
-      </Card>
     </main>
   )
 }

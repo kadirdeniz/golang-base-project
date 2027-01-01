@@ -5,7 +5,9 @@ import { hasLocale, NextIntlClientProvider } from "next-intl"
 import { getTranslations } from "next-intl/server"
 
 import { Header } from "@/components/layouts/header"
+import { QueryProvider } from "@/components/query-provider"
 import { ThemeProvider } from "@/components/theme-provider"
+import { Toaster } from "@/components/ui/sonner"
 import { routing } from "@/lib/i18n/routing"
 
 import "../globals.css"
@@ -44,6 +46,7 @@ export default async function LocaleLayout({
   if (!hasLocale(routing.locales, locale)) {
     notFound()
   }
+  const t = await getTranslations({ locale, namespace: "app" })
 
   return (
     <html
@@ -59,8 +62,11 @@ export default async function LocaleLayout({
             enableSystem
             disableTransitionOnChange
           >
-            <Header />
-            {children}
+            <QueryProvider>
+              <Header />
+              {children}
+            </QueryProvider>
+            <Toaster containerAriaLabel={t("notifications")} />
           </ThemeProvider>
         </NextIntlClientProvider>
       </body>
