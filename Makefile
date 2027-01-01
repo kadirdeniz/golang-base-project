@@ -1,4 +1,4 @@
-.PHONY: help build env-up env-down urls dev migrate migration generate lint fmt test test-unit test-integration
+.PHONY: help build env-up env-down urls dev migrate migration generate lint fmt test test-unit test-integration web-install web-dev web-lint web-test web-build
 
 GOLANGCI_LINT_VERSION = v2.15.0
 GOLANGCI_LINT = bin/golangci-lint-$(GOLANGCI_LINT_VERSION)/golangci-lint
@@ -58,6 +58,23 @@ test-unit: ## Run the unit tests
 test-integration: export DOCKER_HOST ?= $(shell docker context inspect --format '{{.Endpoints.docker.Host}}')
 test-integration: ## Run the integration tests in throwaway PostgreSQL containers
 	go test -race -tags integration $(INTEGRATION_PACKAGES)
+
+web-install: ## Install the web app's dependencies from the lockfile
+	pnpm --dir web install --frozen-lockfile
+
+web-dev: ## Run the web app with hot reload on this checkout's web port
+	scripts/env.sh run sh -c 'pnpm --dir web dev --port "$$WEB_PORT"'
+
+web-lint: ## Lint, check the formatting and type-check the web app
+	pnpm --dir web lint
+	pnpm --dir web format:check
+	pnpm --dir web typecheck
+
+web-test: ## Run the web app's tests
+	pnpm --dir web test
+
+web-build: ## Build the web app
+	pnpm --dir web build
 
 $(GOLANGCI_LINT):
 	curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b $(@D) $(GOLANGCI_LINT_VERSION)
