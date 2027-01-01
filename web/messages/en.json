@@ -1,0 +1,25 @@
+{
+  "app": {
+    "name": "Todos",
+    "description": "Keep track of what needs doing, one task at a time."
+  },
+  "home": {
+    "primary": "Get started",
+    "secondary": "Learn more",
+    "card": {
+      "title": "Coming soon",
+      "description": "Your todos will live here.",
+      "content": "Soon you will add, edit and check off your todos on this page."
+    }
+  },
+  "themeToggle": {
+    "label": "Change theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "localeSwitcher": {
+    "label": "Change language",
+    "locale": "{locale, select, en {English} tr {Türkçe} other {Unknown}}"
+  }
+}

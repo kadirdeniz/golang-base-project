@@ -1,0 +1,25 @@
+{
+  "app": {
+    "name": "Yapılacaklar",
+    "description": "Yapılacak işleri tek tek takip edin."
+  },
+  "home": {
+    "primary": "Başlayın",
+    "secondary": "Daha fazla bilgi",
+    "card": {
+      "title": "Çok yakında",
+      "description": "Yapılacaklarınız burada olacak.",
+      "content": "Yakında bu sayfada yapılacaklarınızı ekleyebilecek, düzenleyebilecek ve tamamlandı olarak işaretleyebileceksiniz."
+    }
+  },
+  "themeToggle": {
+    "label": "Temayı değiştir",
+    "light": "Açık",
+    "dark": "Koyu",
+    "system": "Sistem"
+  },
+  "localeSwitcher": {
+    "label": "Dili değiştir",
+    "locale": "{locale, select, en {English} tr {Türkçe} other {Bilinmiyor}}"
+  }
+}
