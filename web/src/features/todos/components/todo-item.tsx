@@ -46,7 +46,6 @@ export function TodoItem({
           )
         }
         aria-label={todo.title}
-        className="border-muted-foreground/70"
       />
       {editing ? (
         <UpdateTodoForm todo={todo} onDone={stopEditing} />
