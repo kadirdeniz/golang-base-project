@@ -71,6 +71,19 @@ func TestUpdate(t *testing.T) {
 		require.JSONEq(t, `{"id":"`+stored.ID+`","title":"Buy milk","completed":false,"createdAt":"2026-12-27T10:00:00Z","updatedAt":"2026-12-27T10:00:00Z"}`, resp.Body)
 	})
 
+	t.Run("passes a urn:uuid id on in canonical form", func(t *testing.T) {
+		t.Parallel()
+
+		stored := storedTodo()
+		service := todomocks.NewService(t)
+		service.EXPECT().Update(mock.Anything, stored.ID, coretodo.UpdateInput{Completed: new(false)}).Return(stored, nil).Once()
+
+		resp := send(t, service, nethttp.MethodPatch, "/api/v1/todos/urn:uuid:"+stored.ID, `{"completed":false}`, fiber.MIMEApplicationJSON)
+
+		require.Equal(t, nethttp.StatusOK, resp.StatusCode)
+		require.JSONEq(t, `{"id":"`+stored.ID+`","title":"Buy milk","completed":false,"createdAt":"2026-12-27T10:00:00Z","updatedAt":"2026-12-27T10:00:00Z"}`, resp.Body)
+	})
+
 	t.Run("treats an empty object or null as an empty patch", func(t *testing.T) {
 		t.Parallel()
 

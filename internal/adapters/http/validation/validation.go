@@ -1,6 +1,7 @@
 package validation
 
 import (
+	"cmp"
 	"errors"
 	"reflect"
 	"strings"
@@ -16,11 +17,7 @@ var codes = map[string]string{
 	"max":      "too_long",
 }
 
-const parameterMark = "?"
-
-var pathReplacer = strings.NewReplacer("[", ".", "]", "", parameterMark, "")
-
-var nameTags = []string{"json", "query", "uri"}
+var pathReplacer = strings.NewReplacer("[", ".", "]", "")
 
 type FieldError struct {
 	Path      []string
@@ -64,12 +61,14 @@ func (v *Validator) Validate(out any) error {
 		return err
 	}
 
+	outType := reflect.Indirect(reflect.ValueOf(out)).Type()
 	fieldErrors := make(Errors, 0, len(validationErrors))
 	for _, e := range validationErrors {
+		field, _ := outType.FieldByName(e.StructField())
 		fieldErrors = append(fieldErrors, FieldError{
 			Path:      path(e.Namespace()),
 			Code:      code(e.Tag()),
-			Parameter: strings.HasPrefix(e.Field(), parameterMark),
+			Parameter: field.Tag.Get("query") != "",
 		})
 	}
 
@@ -81,19 +80,12 @@ func noControl(fl validator.FieldLevel) bool {
 }
 
 func fieldName(field reflect.StructField) string {
-	for _, tag := range nameTags {
-		name, _, _ := strings.Cut(field.Tag.Get(tag), ",")
-		if name == "" || name == "-" {
-			continue
-		}
-		if tag != "json" {
-			return parameterMark + name
-		}
-
-		return name
+	name, _, _ := strings.Cut(cmp.Or(field.Tag.Get("json"), field.Tag.Get("query")), ",")
+	if name == "-" {
+		return ""
 	}
 
-	return ""
+	return name
 }
 
 func code(tag string) string {

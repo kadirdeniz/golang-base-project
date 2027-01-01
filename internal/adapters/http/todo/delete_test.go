@@ -28,6 +28,19 @@ func TestDelete(t *testing.T) {
 		require.Empty(t, resp.Body)
 	})
 
+	t.Run("passes a urn:uuid id on in canonical form", func(t *testing.T) {
+		t.Parallel()
+
+		id := storedTodo().ID
+		service := todomocks.NewService(t)
+		service.EXPECT().Delete(mock.Anything, id).Return(nil).Once()
+
+		resp := send(t, service, nethttp.MethodDelete, "/api/v1/todos/urn:uuid:"+id, "", "")
+
+		require.Equal(t, nethttp.StatusNoContent, resp.StatusCode)
+		require.Empty(t, resp.Body)
+	})
+
 	t.Run("answers 404 for a missing todo", func(t *testing.T) {
 		t.Parallel()
 
