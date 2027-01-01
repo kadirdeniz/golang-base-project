@@ -40,14 +40,14 @@ This repository is a reference project: a deliberately small todo app (Go API, P
 - [0009](docs/decisions/0009-error-contract-and-logging.md) Error contract and logging: problem+json with `requestId` everywhere, problem types, errors logged once.
 - [0010](docs/decisions/0010-request-bodies.md) Request bodies and responses: JSON only (merge patch on PATCH, with `Accept-Patch`), json/v2, unknown members rejected, 1 MiB, 201 with `Location`.
 - [0011](docs/decisions/0011-deadlines.md) Deadlines: request timeout middleware, `statement_timeout`, 503 on timeout.
-- [0012](docs/decisions/0012-data-conventions.md) Data conventions: value entities, UUID v7, UTC, `INSERT ... RETURNING`, columns computed in the UPDATE, keyset lists with an index per sort, ICU collation on sorted text, goose migrations.
+- [0012](docs/decisions/0012-data-conventions.md) Data conventions: value entities, UUID v7, UTC, `INSERT ... RETURNING`, columns computed in the UPDATE, page-based lists (`LIMIT`/`OFFSET` and a `count(*)`) with an index per sort, ICU collation on sorted text, goose migrations.
 - [0013](docs/decisions/0013-application-scope.md) Application scope: todos with simple auth and email verification, built in slices; the web app after the todo API, then auth and email verification.
 - [0014](docs/decisions/0014-docker-production-only.md) Docker builds only the two-stage, distroless production image; migrations never at startup.
 - [0015](docs/decisions/0015-development-environment.md) Development environment: host development, dependencies-only compose, per-worktree environments through `env.sh`.
 - [0016](docs/decisions/0016-tests.md) Tests: testify and the test rules (parallel, mocks with expectations, a database per test), next to the code, mocks in `test/mocks`, e2e through the web later.
 - [0017](docs/decisions/0017-toolchain-and-generated-code.md) Toolchain and generated code: Go 1.27.5, tool install paths, generated files committed.
 - [0018](docs/decisions/0018-overnight-runs.md) Overnight runs: approve in the evening, run unattended, a pull request (or a draft with the blocker) in the morning.
-- [0019](docs/decisions/0019-list-api-contract.md) List API contract: keyset pagination (`limit`, `cursor`, `sort`, filters), `{items, nextCursor}`, strict cursors, 400 parameter errors (parameters bound with Fiber and the validator through `params.Bind`), the order of checks, merge-patch PATCH with pointers (`null` left unchanged), 404 not-found.
+- [0019](docs/decisions/0019-list-api-contract.md) List API contract: page-based pagination (`page`, `limit`, `sort`, `order`, filters), `{items, page, limit, total}`, a default order per sort, 400 parameter errors (parameters bound with Fiber and the validator through `params.Bind`), the order of checks, merge-patch PATCH with pointers (`null` left unchanged), 404 not-found.
 
 ## Open topics
 

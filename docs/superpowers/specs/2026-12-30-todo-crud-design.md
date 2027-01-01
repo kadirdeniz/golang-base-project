@@ -2,7 +2,7 @@
 
 Date: 2026-12-30. Branch: `feature/todo-crud`.
 
-Changed after review, 2027-01-01: parameters are bound with Fiber's binder and the validator; a `null` PATCH member is treated as absent; `limit` has no leading zero. 0019 is the current contract.
+Changed after review, 2027-01-01: parameters are bound with Fiber's binder and the validator; a `null` PATCH member is treated as absent; `limit` has no leading zero; pagination is page-based (`page`, `limit`, `total`) and the sort direction is a separate `order` parameter. 0019 is the current contract.
 
 ## Intent
 

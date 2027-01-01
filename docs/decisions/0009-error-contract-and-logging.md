@@ -1,6 +1,6 @@
 # 0009. Error contract and logging
 
-Status: accepted, 2026-12-27; parameter errors, `invalid-cursor` and `not-found` added, 2026-12-31.
+Status: accepted, 2026-12-27; parameter errors, `invalid-cursor` and `not-found` added, 2026-12-31; `invalid-cursor` removed with the cursor, 2027-01-01 (0019).
 
 ## Decision
 
@@ -9,7 +9,6 @@ Status: accepted, 2026-12-27; parameter errors, `invalid-cursor` and `not-found`
   - `/problems/validation-error`, 422, with `errors: [{pointer: "#/<field>", code}]`, where code is `required`, `invalid`, `too_long` or `unknown`; the pointer `#` is the whole body (a PATCH body that is not an object, 0019);
   - `/problems/malformed-body`, 400, for a body that is not valid JSON;
   - `/problems/invalid-parameters`, 400, title `The request parameters are not valid.`, with `errors: [{parameter: "<name>", code}]`, where code is `invalid` or `unknown`, for query and path parameters (0019);
-  - `/problems/invalid-cursor`, 400, title `The cursor is not valid for this request.`, without `errors`, for a cursor issued for another sort or filter (0019);
   - `/problems/not-found`, 404, title `The resource was not found.`, for a resource that does not exist: repositories return `ports.ErrNotFound`, and the mapper's `known` table maps it;
   - `/problems/request-timeout`, 503, when the request deadline passes (0011);
   - `/problems/internal-error`, 500, for unknown errors and panics, without details;

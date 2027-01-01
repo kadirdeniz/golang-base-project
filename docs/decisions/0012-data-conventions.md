@@ -1,6 +1,6 @@
 # 0012. Data conventions
 
-Status: accepted, 2026-12-27; keyset lists, collations on sorted text columns and computed columns in the UPDATE, 2026-12-31.
+Status: accepted, 2026-12-27; keyset lists, collations on sorted text columns and computed columns in the UPDATE, 2026-12-31; page-based lists in place of keyset lists, 2027-01-01.
 
 ## Decision
 
@@ -13,12 +13,13 @@ Status: accepted, 2026-12-27; keyset lists, collations on sorted text columns an
   - `updated_at = now()`, on every update.
 - A missing row becomes `ports.ErrNotFound`: `pgx.ErrNoRows` on a get or an update, zero affected rows on a delete.
 - SQL is raw pgx on `database.Conn(ctx, pool)`, which joins a transaction carried in the context (`Transactor.WithinTx`). Columns are listed, never `SELECT *`.
-- Lists page by keyset (0019):
+- Lists page by page number (0019):
   - every sort ends with `id` as its tiebreaker, in the same direction: `ORDER BY created_at DESC, id DESC`;
-  - the next page starts after the last item with a row comparison in the sort's direction: `(created_at, id) < (@value, @id)` for a descending sort, `>` for an ascending one;
-  - a sortable column is `NOT NULL` and has an index on `(<column>, id)`, created by the migration that makes it sortable;
-  - the query is built from constant SQL fragments keyed by the sort, never from client text, with `pgx.NamedArgs`, and fetches `limit + 1` rows to know whether a next page exists.
-- A text column that is sorted carries an ICU collation on the column, so its index, `ORDER BY` and row comparisons follow one order in every environment. The default is `COLLATE "und-x-icu"` (Unicode root order, language-neutral). A project whose users are mainly Turkish switches the column to `tr-x-icu` with one migration (`ALTER TABLE <table> ALTER COLUMN <column> TYPE text COLLATE "tr-x-icu"`, which rebuilds the column's indexes).
+  - a page is `LIMIT @limit OFFSET @offset`, with `offset = (page - 1) * limit` computed in `int64` without overflow: it saturates at the largest `int64`, and PostgreSQL then returns no rows;
+  - the total is a `SELECT count(*)` with the same filter as the page, run after it on the same `database.Conn`;
+  - a sortable column is `NOT NULL` and has an index on `(<column>, id)`, created by the migration that makes it sortable; the one index serves both directions;
+  - the query is built from constant SQL fragments, the `ORDER BY` keyed by the sort field and the order and one condition per filter value, never from client text; the limit and the offset are bound with `pgx.NamedArgs`.
+- A text column that is sorted carries an ICU collation on the column, so its index and `ORDER BY` follow one order in every environment. The default is `COLLATE "und-x-icu"` (Unicode root order, language-neutral). A project whose users are mainly Turkish switches the column to `tr-x-icu` with one migration (`ALTER TABLE <table> ALTER COLUMN <column> TYPE text COLLATE "tr-x-icu"`, which rebuilds the column's indexes).
 - Migrations are goose files created with `make migration name=<verb>_<table>`, embedded in `internal/adapters/database/migrations`, never edited once merged, and never run at API startup.
 - Text fields reject control characters at the transport layer (0010).
 
@@ -26,9 +27,9 @@ Status: accepted, 2026-12-27; keyset lists, collations on sorted text columns an
 
 pgx returns timestamps in the process's local zone, so without `.UTC()` an API response could carry an offset such as `+03:00`.
 
-Keyset row comparison stops at the first null pair, so a sortable column must be `NOT NULL`; `id` makes the order total, so ties never skip or repeat a row, and one direction for both columns lets one row comparison use one index.
+`id` makes the order total, so rows with the same sort value come in the same order on every request and a page boundary inside a tie never repeats or skips one; one direction for both columns lets one `(<column>, id)` index serve the sort both ways. A sortable column stays `NOT NULL` because where nulls sort (`NULLS FIRST` or `LAST`) is not settled; a nullable column becomes sortable only with that rule. `OFFSET` reads and drops every row before the page, so a deep page costs more, and a row added or deleted while a client pages moves others to a neighbouring page; both are accepted for this application (0019).
 
-The database's default collation depends on how its cluster was created, and the index, `ORDER BY` and the row comparison must agree, or pages skip and repeat rows. Measured on `postgres:18-alpine`: the default collation gives `Zebra < apple < banana < istanbul < Çay < İzmir < ılık`; `und-x-icu` gives `apple < banana < Çay < istanbul < İzmir < ılık < Zebra`; `tr-x-icu` gives `apple < banana < Çay < ılık < istanbul < İzmir < Zebra`.
+The database's default collation depends on how its cluster was created, so without a collation on the column the same list would be ordered differently in another environment, and the index serves `ORDER BY` only when both use the same collation. Measured on `postgres:18-alpine`: the default collation gives `Zebra < apple < banana < istanbul < Çay < İzmir < ılık`; `und-x-icu` gives `apple < banana < Çay < istanbul < İzmir < ılık < Zebra`; `tr-x-icu` gives `apple < banana < Çay < ılık < istanbul < İzmir < Zebra`.
 
 Computing the columns in one UPDATE leaves no gap between reading a row and writing it, and the owner wants the database, not Go, to decide when a todo was completed.
 
