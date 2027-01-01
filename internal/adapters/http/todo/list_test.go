@@ -128,6 +128,7 @@ func TestList(t *testing.T) {
 			{name: "not a number", limit: "abc"},
 			{name: "not an integer", limit: "1.5"},
 			{name: "with a leading zero", limit: "05"},
+			{name: "with a plus sign", limit: "%2B1"},
 			{name: "empty", limit: ""},
 		}
 
