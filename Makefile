@@ -35,7 +35,7 @@ migrate: ## Apply the migrations, starting the environment if needed
 migration: ## Create a migration, for example make migration name=create_todos
 	go tool goose -dir $(MIGRATIONS_DIR) create $(name) sql
 
-generate: $(MOCKERY) ## Generate the OpenAPI spec, the Wire code, the mocks and the web's API types
+generate: $(MOCKERY) web-install ## Generate the OpenAPI spec, the Wire code, the mocks and the web's API types
 	go tool swag init --v3.1 -d internal/adapters/http -g server.go -o api
 	go tool wire gen ./cmd/...
 	$(MOCKERY)
