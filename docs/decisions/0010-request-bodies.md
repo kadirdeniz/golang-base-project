@@ -23,4 +23,4 @@ JSON merge patch (RFC 7396) is the patch format, and its media type is `applicat
 
 ## Where it lives
 
-- `internal/adapters/http/server.go`, `internal/adapters/http/middleware/requirejson.go`, `internal/adapters/http/todo/`, `internal/adapters/http/patch/patch.go`.
+- `internal/adapters/http/server.go`, `internal/adapters/http/middleware/requirejson.go`, `internal/adapters/http/todo/`.

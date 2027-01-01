@@ -47,7 +47,7 @@ This repository is a reference project: a deliberately small todo app (Go API, P
 - [0016](docs/decisions/0016-tests.md) Tests: testify and the test rules (parallel, mocks with expectations, a database per test), next to the code, mocks in `test/mocks`, e2e through the web later.
 - [0017](docs/decisions/0017-toolchain-and-generated-code.md) Toolchain and generated code: Go 1.27.5, tool install paths, generated files committed.
 - [0018](docs/decisions/0018-overnight-runs.md) Overnight runs: approve in the evening, run unattended, a pull request (or a draft with the blocker) in the morning.
-- [0019](docs/decisions/0019-list-api-contract.md) List API contract: keyset pagination (`limit`, `cursor`, `sort`, filters), `{items, nextCursor}`, strict cursors, 400 parameter errors, the order of checks, merge-patch PATCH, 404 not-found.
+- [0019](docs/decisions/0019-list-api-contract.md) List API contract: keyset pagination (`limit`, `cursor`, `sort`, filters), `{items, nextCursor}`, strict cursors, 400 parameter errors (parameters bound with Fiber and the validator through `params.Bind`), the order of checks, merge-patch PATCH with pointers (`null` left unchanged), 404 not-found.
 
 ## Open topics
 

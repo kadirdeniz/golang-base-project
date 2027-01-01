@@ -2,6 +2,8 @@
 
 Date: 2026-12-30. Branch: `feature/todo-crud`.
 
+Changed after review, 2027-01-01: parameters are bound with Fiber's binder and the validator; a `null` PATCH member is treated as absent; `limit` has no leading zero. 0019 is the current contract.
+
 ## Intent
 
 Slice 2 of the backend (0013): the rest of the todo API next to the existing `POST /api/v1/todos`. The owner wants the CRUD done before the web app starts, so the web app has a real API to build on; authentication and email verification come after the web app. This slice also settles the list API contract that CLAUDE.md lists as an open topic. Every list endpoint in every project copied from this repository will follow it, so the contract is recorded as a decision.

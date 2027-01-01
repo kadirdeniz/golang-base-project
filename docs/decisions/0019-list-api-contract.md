@@ -1,6 +1,6 @@
 # 0019. List API contract
 
-Status: accepted, 2026-12-31.
+Status: accepted, 2026-12-31; parameters bound with Fiber's binder and the validator, a path id passed on as sent, `limit` without a leading zero or a sign, and a `null` PATCH member treated as absent, after the owner's review of PR #9, 2027-01-01.
 
 This record is the contract for every list endpoint under `/api/v1`, and for every lookup, update and delete of a single resource, in this repository and in every project copied from it. The todo endpoints are its canonical example. Errors follow 0009, bodies 0010, data 0012.
 
@@ -16,10 +16,10 @@ This record is the contract for every list endpoint under `/api/v1`, and for eve
   - one named parameter per filter (`completed` for todos).
 - `limit`:
   - absent: 20;
-  - an integer from 1 to 100: used as it is;
-  - an integer larger than 100, also one too large for a Go `int`: lowered to 100;
-  - an integer below 1 (also one too negative for an `int`), a value that is not an integer (`1.5`, `abc`), an empty value or a repeated parameter: `invalid`.
-  - It is parsed with `strconv.Atoi`.
+  - a positive integer written in ASCII digits without a leading zero or a sign, from 1 to 100: used as it is;
+  - such an integer larger than 100, also one too large for a Go `int`: lowered to 100;
+  - `0`, a leading zero (`05`; changed 2027-01-01, it was read as 5), a sign (`-1`, `+1`; `+1` was read as 1 before 2027-01-01), a value that is not an integer (`1.5`, `abc`), an empty value or a repeated parameter: `invalid`.
+  - The validator checks it with `omitempty,number,startsnotwith=0`; the handler then parses it with `strconv.Atoi`, and a range error (too large for an `int`) means 100.
   - The OpenAPI documents `minimum: 1`, `maximum: 100` and `default: 20`. Clients should not send more than 100; the server is lenient and lowers it.
   - `limit` is not part of the cursor, so a client may change it from one page to the next.
 - `sort`:
@@ -66,8 +66,8 @@ This record is the contract for every list endpoint under `/api/v1`, and for eve
 - A parameter error answers 400 `/problems/invalid-parameters`, title `The request parameters are not valid.`, with `errors: [{"parameter": "<name>", "code": "<code>"}]` (0009). The codes:
   - `unknown`: a query parameter the endpoint does not define, such as `?complted=true`. A query parameter named like a path parameter (`?todoId=...`) is `unknown` too. An empty key (`?=1`) is reported as `{"code": "unknown"}`, with no `parameter` member.
   - `invalid`: a value the endpoint cannot use; an empty value (`?cursor=`, `?completed=`); a repeated parameter (`?sort=title&sort=-title`), even when both values are equal. An empty or repeated parameter is never treated as absent.
-- All the parameter errors of one request are reported together, one per parameter, sorted by parameter name. When one parameter has two faults, the first code recorded wins: an unknown or repeated parameter is recorded while the query is read, before any value is checked.
-- A path id is a UUID in the canonical hyphenated form (8-4-4-4-12 hexadecimal digits), in any case, and the handler passes it on in lower case. Every other form (without hyphens, in braces, with `urn:uuid:`) and every value that is not a UUID is `invalid`, under the route's parameter name: `{"parameter": "todoId", "code": "invalid"}`. A well-formed id without a resource is a 404 (below).
+- All the parameter errors of one request are reported together, one per parameter, sorted by parameter name. When one parameter has two faults, the first code recorded wins: an unknown, repeated or empty parameter is recorded while the query keys are scanned, before the binder and the validator check any value. So `GET /api/v1/todos/not-a-uuid?todoId=1` reports `todoId` once, as `unknown`.
+- A path id is a UUID in the canonical hyphenated form (8-4-4-4-12 hexadecimal digits), in any case, checked with the validator's `uuid` rule. The handler passes it on as sent (changed 2027-01-01; it was lower-cased before). Every other form (without hyphens, in braces, with `urn:uuid:`) and every value that is not a UUID is `invalid`, under the route's parameter name: `{"parameter": "todoId", "code": "invalid"}`. A well-formed id without a resource is a 404 (below).
 
 ### Order of checks
 
@@ -92,8 +92,8 @@ So `PATCH /api/v1/todos/not-a-uuid` with an invalid body answers 400 for `todoId
   - The media types are `application/merge-patch+json` and `application/json`, with the same semantics. Any other is a 415 with `Accept-Patch: application/merge-patch+json, application/json` (0010).
   - The body is a JSON object. `null`, an array or a string is a 422 `{"pointer": "#", "code": "invalid"}`.
   - An absent member is left unchanged.
-  - `null` on a member that cannot be cleared (todo `title` and `completed`) is a 422 `required` at its pointer (`#/title`). All `null` members are reported together, and alone: the present members' values are validated only when no member is `null`.
-  - A present member follows its create rules. Todo `title`: `required,notblank,nocontrol,max=200`, trimmed by the service. Todo `completed`: a boolean.
+  - A member sent as `null` is treated like an absent member: it is left unchanged, so `{"title": null}` answers 200 with the title kept (changed 2027-01-01; it was a 422 `required` before). Neither writable todo member (`title`, `completed`) can be cleared, so ignoring a `null` loses nothing.
+  - A member with a value follows its create rules. Todo `title`: `required,notblank,nocontrol,max=200`, trimmed by the service. Todo `completed`: a boolean.
   - Unknown and read-only members (`id`, `createdAt`) are a 422 `unknown`, as on create.
   - `{}` is valid.
   - The answer is 200 with the full resource.
@@ -113,13 +113,31 @@ The todo list is the example to copy. Each layer keeps to its own part.
   - The core never sees the cursor string. The service passes the query through.
   - `ports.ErrNotFound` sits next to the repository interfaces; repositories return it.
 - **HTTP** (`internal/adapters/http/<group>`):
-  - The handler reads its parameters through the shared `params` package:
-    - `params.Read(c, allowed...)` reads the query, and records every parameter not in `allowed` as `unknown` and every repeated one as `invalid`;
-    - `Get(name)` returns a value given once, and records an empty one as `invalid`;
-    - `Invalid(name)` records a value the handler cannot use;
-    - `PathUUID(name)` reads and checks a path id, and returns it in lower case;
-    - `Err()` returns the recorded errors as `params.Errors`, or `nil`.
-  - An endpoint without query parameters calls `params.Read(c)` with no names and returns `Err()` before it binds a body.
+  - The handler declares what it accepts as structs in `dto.go`, with `validate` rules, and Fiber binds them:
+    - a path struct with `uri` tags named like the route's parameters;
+    - a query struct with `query` tags, every member a `string`, so that a value of the wrong kind is a validator error like any other and every error of a request comes back in one pass:
+
+      ```go
+      type todoPath struct {
+          ID string `uri:"todoId" validate:"uuid"`
+      }
+
+      type listQuery struct {
+          Limit     string `query:"limit" validate:"omitempty,number,startsnotwith=0"`
+          Sort      string `query:"sort" validate:"omitempty,oneof=createdAt -createdAt title -title"`
+          Completed string `query:"completed" validate:"omitempty,oneof=true false"`
+          Cursor    string `query:"cursor"`
+      }
+      ```
+
+  - `params.Bind(c, &path, &query)` takes a pointer to each struct, or `nil` for one the endpoint does not have (a `nil` query means the endpoint defines no query parameter). It adds what Fiber and the validator do not do for this contract:
+    - it scans the query keys once: a key that is not a `query` tag of the query struct is `unknown`; a key given twice and an empty value are `invalid`. Fiber's query binder ignores unknown keys and keeps one value of a repeated key, and `omitempty` would take an empty value for an absent one, so this scan comes first;
+    - it binds and validates the path with `c.Bind().WithoutAutoHandling().URI` and the query with `.Query`, which run the app's `StructValidator`;
+    - it turns a `validation.Errors` into one `invalid` per field, named by the field's `uri` or `query` tag (the validator names a field by its `json`, else its `query`, else its `uri` tag), and a `*fiber.BindError` into `invalid` for its `Field`. A binder failure that names no field (a key with an unmatched bracket, `?sort[=x`) is already reported as `unknown` by the scan, so it adds `{"code": "invalid"}` only when nothing else was recorded. No binder or validator error becomes anything but a parameter error;
+    - it keeps one error per parameter, the first recorded winning, and returns `params.Errors` sorted by parameter, empty when there is none.
+  - `Errors.Add(parameter, code)` adds an error unless the parameter already has one; `Errors.Err()` returns `nil` when there is none, otherwise the sorted errors.
+  - An endpoint without parameters calls `params.Bind(c, nil, nil)` and returns `Err()` before it binds a body; one with a path id calls `params.Bind(c, &path, nil)`.
+  - The list handler binds, then decodes the cursor and adds `errs.Add("cursor", "invalid")` when it cannot, so a bad cursor is reported with the other parameter errors, then returns `errs.Err()`; only then does it compare the cursor with the request and run the service.
   - `dto.go` maps each wire sort to the core's sort type and each filter value to its Go value with a map, and holds the cursor's payload struct, with `omitzero` on the filters and the sort values. The struct has two checks: `valid()` right after decoding (the parameter error rules above), and `matches(sort, filters)` against the request.
   - `valid()` holds each sort value to its column's transport rules (0010), so a hand-edited cursor never reaches PostgreSQL with a value it rejects.
   - `params.DecodeCursor` and `params.EncodeCursor` do the base64url and JSON work. A mismatch returns `params.ErrCursorMismatch`, which the problem mapper answers as `invalid-cursor`.
@@ -134,9 +152,9 @@ The todo list is the example to copy. Each layer keeps to its own part.
 
   - The swag annotations document `limit` with `minimum(1) maximum(100) default(20)`, `sort` with `Enums(...)` and `default(...)`, each filter, and the 400.
 - **PATCH DTO**:
-  - Each member is a `patch.Field[T]` (`Value`, `Set`, `Null`), decoded through json/v2's `UnmarshalJSONFrom`: an absent member leaves both flags false, `null` sets `Null`, a value sets `Set` and `Value`. Each member has a `swaggertype` tag for swag.
-  - The request type implements `UnmarshalJSONFrom` itself to reject a top-level `null`, and decodes everything else through a defined type without methods (`type updateRequest UpdateRequest`), so the decoder's options (unknown members rejected) still apply.
-  - The handler binds with `c.Bind().WithoutAutoHandling().JSON(&req)` (0010) and validates the present members with the app's `StructValidator`, on a small struct that carries the create tags.
+  - Each member is a plain Go pointer: `Title *string` with `validate:"omitnil,notblank,nocontrol,max=200"` (the create rules behind `omitnil`) and `Completed *bool`. json/v2 leaves an absent member `nil` and sets a `null` one to `nil`, so both leave the member unchanged.
+  - The request type implements `UnmarshalJSONFrom` itself to reject a top-level `null`, and decodes everything else through a defined type without methods (`type updateRequest UpdateRequest`), so the decoder's options (unknown members rejected) still apply. An array or a string already fails in the decoder.
+  - The handler binds with `c.Bind().WithoutAutoHandling().JSON(&req)` (0010), which runs the app's `StructValidator`; `toInput` passes the pointers to the core's `UpdateInput` as they are.
   - The OpenAPI documents the body under `application/json` only (`@Accept json`). The operation's `@Description` says that `application/merge-patch+json` is accepted with the same semantics.
 - **Repository** (`internal/adapters/database/<entity>`):
   - The list query is built from constant SQL fragments keyed by the sort: the `ORDER BY` and the row comparison `(created_at, id) < (@value, @id)` (`>` for an ascending sort), and one condition per filter value (`completed_at IS NOT NULL`). Client text never reaches the SQL.
@@ -144,7 +162,7 @@ The todo list is the example to copy. Each layer keeps to its own part.
   - It returns an error, and never panics, for a limit below 1 or an unknown sort.
   - `pgx.ErrNoRows` (get, update) and zero affected rows (delete) become `ports.ErrNotFound`.
 - **Tests** (0016):
-  - One HTTP test file per endpoint. The list's covers the limit's default, lowering and rejection; each sort and an invalid one; each filter; unknown, empty and repeated parameters; every malformed cursor above; a cursor for another sort and for another filter; `nextCursor` present and `null`; and the next request accepting a returned cursor. Every endpoint's test file has the row `"rejects a query parameter it does not define"`, because the unknown-parameter rule lives in each handler.
+  - One HTTP test file per endpoint. The list's covers the limit's default, lowering and rejection; each sort and an invalid one; each filter; unknown, empty and repeated parameters; every malformed cursor above; a cursor for another sort and for another filter; `nextCursor` present and `null`; and the next request accepting a returned cursor. Every endpoint's test file has the row `"rejects a query parameter it does not define"`, because each handler calls `params.Bind` itself. `params` has its own tests for `Bind`, `Errors.Add`, `Errors.Err` and the cursors.
   - The repository's integration tests page through every sort across several pages, with ties on the sort value, and compare the result with an `ORDER BY ... , id` oracle, so no row is skipped or repeated.
 
 ## Why
@@ -160,9 +178,11 @@ The todo list is the example to copy. Each layer keeps to its own part.
 - **The cursor's content:** the version lets the layout change later. The sort and the filters make the strict check possible. Only the sort's own value keeps the cursor short and decodes back to exactly the position the repository returned. A cursor without its sort's value would page from a zero value and silently return a wrong page, and an id that is not a UUID would reach PostgreSQL's `uuid` column and answer 500, so both are `invalid`. Base64url without padding is URL-safe, so `nextCursor` goes into the next request as it is.
 - **No encryption:** the research suggested sealing the cursor with AES-GCM, but the cursor grants nothing and carries only a sort value of a column that is sortable because it may appear in a URL (base64 is not encryption): a hand-edited cursor can only ask for a page the caller may see anyway. A key would add configuration and rotation for no gain.
 - **Parameter errors:** a body that parses but fails validation is a 422 (0009); an invalid query or path parameter is a 400 (Azure: "DO validate all query parameter and request header values and fail the operation with 400-Bad Request"). An unknown parameter is an error so that a typo such as `?complted=true` does not silently return every todo (Azure: "DO return an error if the client specifies any parameter not supported by the service"); endpoints without parameters follow the same rule, so the rule has no exceptions. An empty or repeated value is `invalid` so that the server never guesses what the client meant. One error per parameter, sorted by name, makes every answer deterministic.
-- **Canonical path ids:** only the hyphenated form, the one the API returns, is accepted. UUIDs are case-insensitive on input (RFC 9562), so the case is ignored, and the id is passed on in the lower case the database returns. A value that is not a UUID would reach PostgreSQL's `uuid` column and answer 500. It is the client's mistake, so it is a parameter error like any other, not the 404 the research suggested.
+- **Binding with Fiber and the validator:** the owner asked, reviewing PR #9 on 2027-01-01, for parameters to be declared and checked the way a body is, with struct tags and the validator, instead of a hand-written parser. `params` keeps only what the contract needs beyond Fiber's binders: the unknown, repeated and empty keys they let through, the translation of their errors into parameter errors, and one error per parameter.
+- **`limit` without a leading zero or a sign:** `number` accepts ASCII digits only and `startsnotwith=0` rejects `0` and every leading zero, so together they accept exactly the positive integers in the form the API writes them. `05` and `+1` were accepted before only because `strconv.Atoi` reads them.
+- **Canonical path ids:** only the hyphenated form, the one the API returns, is accepted. UUIDs are case-insensitive on input (RFC 9562), so the case is ignored. The id is passed on as sent: PostgreSQL's `uuid` type compares values, not text, so an upper-case id finds the same row, and the response carries the id in the lower case the database returns. A value that is not a UUID would reach PostgreSQL's `uuid` column and answer 500. It is the client's mistake, so it is a parameter error like any other, not the 404 the research suggested.
 - **The order of checks:** the parameters name the resource and are cheap to check, so a body is read only for a valid target, and a client fixes its URL first. `RequireJSON` stays group middleware, the one place for the media-type rule; a media-type check in every handler would cost a check per route for little gain. The cost: a request with both a wrong media type and a bad parameter gets 415, not 400.
-- **PATCH:** merge patch needs no field mask for camelCase JSON clients, and `application/json` is accepted alike because generated TypeScript clients send it by default. `null` is `required` because no todo member can be cleared. Under RFC 7396 a body that is not an object would replace the whole resource, which an update does not offer; json/v2 decoded a top-level `null` into an empty patch, a successful write, so the request type rejects it. `patch.Field[T]` tells an absent member from `null`, which a pointer cannot. Only `UnmarshalJSONFrom` with `json.UnmarshalDecode` passes the decoder's options on to the member's value. swag v2 rc6 attaches a body schema only to `application/json` and renders any other media type as `{type: string}`, a wrong contract, so the merge-patch type is described in words.
+- **PATCH:** merge patch needs no field mask for camelCase JSON clients, and `application/json` is accepted alike because generated TypeScript clients send it by default. A `null` member is treated as absent because neither writable todo member can be cleared, so ignoring a `null` loses nothing, and the DTO stays plain Go pointers that Fiber's binder validates. The owner chose this on 2027-01-01, reviewing PR #9, over the three-state `patch.Field[T]` that told `null` from absent only to reject it. A pointer cannot tell `null` from absent, so a member that can be cleared will need another type; that is decided when a resource gets one. Under RFC 7396 a body that is not an object would replace the whole resource, which an update does not offer; json/v2 decoded a top-level `null` into an empty patch, a successful write, so the request type rejects it. swag v2 rc6 attaches a body schema only to `application/json` and renders any other media type as `{type: string}`, a wrong contract, so the merge-patch type is described in words.
 - **Computed columns in the UPDATE:** the owner wants the database to decide completion, so no `if` in Go decides it, and one statement leaves no gap between reading and writing a todo.
 - **Not found:** its own type lets clients tell a missing resource from a missing route (`about:blank`). A sentinel in the ports keeps HTTP out of the core.
 - **The repository:** constant fragments keyed by a closed sort type keep client text out of the SQL. A repository returns an error for impossible input because the HTTP layer will not be its only caller.
@@ -171,6 +191,6 @@ Sources: the design `docs/superpowers/specs/2026-12-30-todo-crud-design.md` (its
 
 ## Where it lives
 
-- `internal/adapters/http/params/params.go` (query and path parameters, cursors), `internal/adapters/http/patch/patch.go` (merge-patch members), `internal/adapters/http/todo/` (`handler.go`, `dto.go`, `router.go` and one test file per endpoint), `internal/adapters/http/problem/problem.go`, `internal/adapters/http/middleware/requirejson.go`.
+- `internal/adapters/http/params/params.go` (`Bind`, parameter errors, cursors), `internal/adapters/http/validation/validation.go` (field names from the `json`, `query` and `uri` tags), `internal/adapters/http/todo/` (`handler.go`, `dto.go` with the path, query and body structs, `router.go` and one test file per endpoint), `internal/adapters/http/problem/problem.go`, `internal/adapters/http/middleware/requirejson.go`.
 - `internal/core/ports/todo.go`, `internal/adapters/database/todo/repository.go`, `internal/adapters/database/migrations/20261230210551_index_todos.sql`.
 - Open, listed in CLAUDE.md: the OpenAPI 3.1 form `type: [T, "null"]` once swag can write it (Later steps, the future of Wire and swag v2); whether the OpenAPI marks response members `required`, since today a generated client types every member as optional (Open topics, to decide with the web app); ETag and `If-Match` for lost updates (Open topics).
