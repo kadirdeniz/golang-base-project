@@ -10,7 +10,7 @@ import (
 )
 
 type listQuery struct {
-	Page      int    `query:"page" validate:"omitempty,min=1"`
+	Page      int    `query:"page" validate:"omitempty,min=1,max=1000000"`
 	Limit     int    `query:"limit" validate:"omitempty,min=1,max=100"`
 	Sort      string `query:"sort" validate:"omitempty,oneof=createdAt title"`
 	Order     string `query:"order" validate:"omitempty,oneof=asc desc"`

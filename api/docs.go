@@ -136,6 +136,7 @@ const docTemplate = `{
                         "name": "page",
                         "schema": {
                             "default": 1,
+                            "maximum": 1000000,
                             "minimum": 1,
                             "type": "integer"
                         }

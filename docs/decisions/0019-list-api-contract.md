@@ -10,7 +10,7 @@ The contract for every list endpoint under `/api/v1`, and for every lookup, upda
 
   | Parameter | Values | Default |
   | --- | --- | --- |
-  | `page` | an integer from 1 (`omitempty,min=1`) | 1 |
+  | `page` | an integer from 1 to 1,000,000 (`omitempty,min=1,max=1000000`) | 1 |
   | `limit` | an integer from 1 to 100 (`omitempty,min=1,max=100`) | 20 |
   | `sort` | `createdAt` or `title` | `createdAt` |
   | `order` | `asc` or `desc` | `desc` for `createdAt`, `asc` for `title` |
@@ -21,14 +21,15 @@ The contract for every list endpoint under `/api/v1`, and for every lookup, upda
 - Every sort ends with `id` in the same direction (`ORDER BY created_at DESC, id DESC`). `title` sorts by the column's ICU collation, `und-x-icu`, in the index and in every environment (0012).
 - The page and `total` are two statements on the pool (0012); a write between them can make `total` differ by the rows written.
 - Responses contain every member. A member without a value is `null`, never left out: a pointer tagged `extensions:"nullable"`. Arrays and booleans are never `null`.
-- A single resource: `GET` answers 200 with it, `PATCH` 200 (0010), `DELETE` 204 with no body. An id that is not a UUID (`uuid.Validate`) or that no row has is a 404 `/problems/not-found`; the id is checked before a body is read. The last write wins: there is no ETag yet.
+- A single resource: `GET` answers 200 with it, `PATCH` 200 (0010), `DELETE` 204 with no body. The handler parses the id with `uuid.Parse` and passes it on in canonical form (lower case, hyphenated), so any form `uuid.Parse` reads (upper case, `urn:uuid:`, braces, no hyphens) finds the same row. An id it cannot parse, or that no row has, is a 404 `/problems/not-found`; the id is checked before a body is read. The last write wins: there is no ETag yet.
 
 ## Why
 
 - Page numbers: the owner chose them on 2027-01-01 for their simplicity. A client keeps a number, can jump to any page and counts pages from `total`; the server has no cursor to encode, check or version. The cost is accepted for this application: items added or deleted while a client pages can move between pages, so one is shown twice or skipped; a deep page costs an `OFFSET` scan; every page costs a `count(*)`. A list that grows large or changes fast needs keyset pagination, as a new contract for that list.
 - Fiber's binder and the validator as they are: the owner found the stricter rules (unknown, empty and repeated parameters rejected) and their own layer more code than they are worth.
 - `id` as the tiebreaker makes the order total, so a page boundary inside a tie never repeats or skips a row while nothing changes. One direction for both columns lets one `(<column>, id)` index serve both orders.
-- A malformed id names no resource, so it answers like an id that has none.
+- A malformed id names no resource, so it answers like an id that has none. The canonical form is what PostgreSQL's `uuid` column always accepts: `uuid.Validate` let `urn:uuid:` through, which PostgreSQL rejects with a 500.
+- The bound on `page`: `(page - 1) * limit` overflows an `int` for a page near the largest one, and a wrapped offset answered 500 or the wrong page. With `limit` at most 100, a million pages keeps the offset far inside the range and is more than a page-numbered list is used for.
 
 ## Where it lives
 

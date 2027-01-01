@@ -29,18 +29,32 @@ func TestGet(t *testing.T) {
 		require.JSONEq(t, `{"id":"`+stored.ID+`","title":"Buy milk","completed":false,"createdAt":"2026-12-27T10:00:00Z","updatedAt":"2026-12-27T10:00:00Z"}`, resp.Body)
 	})
 
-	t.Run("accepts an id in upper case and passes it on as sent", func(t *testing.T) {
+	t.Run("passes another form of the id on in canonical form", func(t *testing.T) {
 		t.Parallel()
 
-		stored := storedTodo()
-		stored.ID = "01940000-0000-7000-8000-00000000abcd"
-		service := todomocks.NewService(t)
-		service.EXPECT().Get(mock.Anything, "01940000-0000-7000-8000-00000000ABCD").Return(stored, nil).Once()
+		tests := []struct {
+			name string
+			id   string
+		}{
+			{name: "upper case", id: "01940000-0000-7000-8000-00000000ABCD"},
+			{name: "a urn:uuid prefix", id: "urn:uuid:01940000-0000-7000-8000-00000000abcd"},
+		}
 
-		resp := send(t, service, nethttp.MethodGet, "/api/v1/todos/01940000-0000-7000-8000-00000000ABCD", "", "")
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				t.Parallel()
 
-		require.Equal(t, nethttp.StatusOK, resp.StatusCode)
-		require.JSONEq(t, `{"id":"01940000-0000-7000-8000-00000000abcd","title":"Buy milk","completed":false,"createdAt":"2026-12-27T10:00:00Z","updatedAt":"2026-12-27T10:00:00Z"}`, resp.Body)
+				stored := storedTodo()
+				stored.ID = "01940000-0000-7000-8000-00000000abcd"
+				service := todomocks.NewService(t)
+				service.EXPECT().Get(mock.Anything, stored.ID).Return(stored, nil).Once()
+
+				resp := send(t, service, nethttp.MethodGet, "/api/v1/todos/"+tt.id, "", "")
+
+				require.Equal(t, nethttp.StatusOK, resp.StatusCode)
+				require.JSONEq(t, `{"id":"01940000-0000-7000-8000-00000000abcd","title":"Buy milk","completed":false,"createdAt":"2026-12-27T10:00:00Z","updatedAt":"2026-12-27T10:00:00Z"}`, resp.Body)
+			})
+		}
 	})
 
 	t.Run("answers 404 for a missing todo", func(t *testing.T) {

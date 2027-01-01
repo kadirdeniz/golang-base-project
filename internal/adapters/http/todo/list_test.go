@@ -118,6 +118,7 @@ func TestList(t *testing.T) {
 		}{
 			{query: "?page=-1", parameter: "page"},
 			{query: "?page=abc", parameter: "page"},
+			{query: "?page=1000001", parameter: "page"},
 			{query: "?limit=101", parameter: "limit"},
 			{query: "?sort=bad", parameter: "sort"},
 			{query: "?order=up", parameter: "order"},

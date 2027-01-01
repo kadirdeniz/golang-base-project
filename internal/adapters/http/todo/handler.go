@@ -61,7 +61,7 @@ func (h *Handler) Create(c fiber.Ctx) error {
 // @Description  A page of todos and the number of todos that match the filter. A page past the last one answers an empty items array.
 // @Tags         todos
 // @Produce      json
-// @Param        page      query    int    false "The page number" minimum(1) default(1)
+// @Param        page      query    int    false "The page number" minimum(1) maximum(1000000) default(1)
 // @Param        limit     query    int    false "The page size" minimum(1) maximum(100) default(20)
 // @Param        sort      query    string false "The member to sort by" Enums(createdAt,title) default(createdAt)
 // @Param        order     query    string false "The sort direction; absent means desc for createdAt and asc for title" Enums(asc,desc)
@@ -96,12 +96,12 @@ func (h *Handler) List(c fiber.Ctx) error {
 // @Failure  503    {object} problem.Details
 // @Router   /todos/{todoId} [get]
 func (h *Handler) Get(c fiber.Ctx) error {
-	id := c.Params("todoId")
-	if uuid.Validate(id) != nil {
+	id, err := uuid.Parse(c.Params("todoId"))
+	if err != nil {
 		return ports.ErrNotFound
 	}
 
-	t, err := h.service.Get(c.Context(), id)
+	t, err := h.service.Get(c.Context(), id.String())
 	if err != nil {
 		return err
 	}
@@ -125,8 +125,8 @@ func (h *Handler) Get(c fiber.Ctx) error {
 // @Failure      503    {object} problem.Details
 // @Router       /todos/{todoId} [patch]
 func (h *Handler) Update(c fiber.Ctx) error {
-	id := c.Params("todoId")
-	if uuid.Validate(id) != nil {
+	id, err := uuid.Parse(c.Params("todoId"))
+	if err != nil {
 		return ports.ErrNotFound
 	}
 
@@ -135,7 +135,7 @@ func (h *Handler) Update(c fiber.Ctx) error {
 		return err
 	}
 
-	t, err := h.service.Update(c.Context(), id, req.toInput())
+	t, err := h.service.Update(c.Context(), id.String(), req.toInput())
 	if err != nil {
 		return err
 	}
@@ -152,12 +152,12 @@ func (h *Handler) Update(c fiber.Ctx) error {
 // @Failure  503    {object} problem.Details
 // @Router   /todos/{todoId} [delete]
 func (h *Handler) Delete(c fiber.Ctx) error {
-	id := c.Params("todoId")
-	if uuid.Validate(id) != nil {
+	id, err := uuid.Parse(c.Params("todoId"))
+	if err != nil {
 		return ports.ErrNotFound
 	}
 
-	if err := h.service.Delete(c.Context(), id); err != nil {
+	if err := h.service.Delete(c.Context(), id.String()); err != nil {
 		return err
 	}
 
