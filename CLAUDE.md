@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This repository is a reference project: a deliberately small todo app (Go API, PostgreSQL, a Next.js web app later) whose real deliverable is its structure, its tools and this Claude Code setup. New projects copy it. A session with no context must be able to reproduce its results, so every settled decision has a record in `docs/decisions/`, listed below. Read the records that touch your task before planning it. A summary here and a record can disagree only by mistake: the record wins, and the summary is fixed.
+This repository is a reference project: a deliberately small todo app (Go API, PostgreSQL, a Next.js web app) whose real deliverable is its structure, its tools and this Claude Code setup. New projects copy it. A session with no context must be able to reproduce its results, so every settled decision has a record in `docs/decisions/`, listed below. Read the records that touch your task before planning it. A summary here and a record can disagree only by mistake: the record wins, and the summary is fixed.
 
 ## Workflow
 
@@ -23,7 +23,7 @@ This repository is a reference project: a deliberately small todo app (Go API, P
 
 - Environment: `make env-up`, `make urls`, `make env-down`; `scripts/env.sh ls` and `scripts/env.sh prune` (0015).
 - Run: `make dev` (API under air), `make migrate`, `make migration name=<verb>_<table>`.
-- Generate: `make generate` (OpenAPI, Wire, mocks, the web's API types); never edit generated files.
+- Generate: `make generate` (OpenAPI, Wire, mocks, the web's API types; it runs `make web-install` first); never edit generated files.
 - Check: `make fmt`, `make lint`, `make test-unit`, `make test-integration`, `make test`, `make build`.
 - Done means `make fmt`, `make lint`, `make test` and `make build` pass, `make generate` leaves `git status` clean, govulncheck finds nothing, an API change is smoke-tested with `make dev`, and every new decision is recorded (0001, 0017).
 - Web: `make web-install`, `make web-dev` (the checkout's web port), `make web-lint`, `make web-test`, `make web-build`; `pnpm --dir web format` applies Prettier. A web change is done when `make web-lint`, `make web-test` and `make web-build` pass and both themes and both locales have been looked at with `make web-dev` (0020).
@@ -49,7 +49,7 @@ This repository is a reference project: a deliberately small todo app (Go API, P
 - [0017](docs/decisions/0017-toolchain-and-generated-code.md) Toolchain and generated code: Go 1.27.5, tool install paths, generated files committed.
 - [0018](docs/decisions/0018-overnight-runs.md) Overnight runs: approve in the evening, run unattended, a pull request (or a draft with the blocker) in the morning.
 - [0019](docs/decisions/0019-list-api-contract.md) List API contract: page-based pagination (`page`, `limit`, `sort`, `order`, filters) bound by Fiber with typed members, `{items, page, limit, total}`, a default order per sort, unknown parameters ignored and invalid ones a 422 with `parameter`, a 404 for a malformed or missing id.
-- [0020](docs/decisions/0020-web-foundation.md) Web foundation: Next.js 16 with shadcn (Base UI), next-intl (`en`, `tr` in the URL), next-themes, a deep teal OKLCH palette, Bulletproof React folders with ESLint-enforced import direction and kebab-case names, Vitest, the `web-*` make targets.
+- [0020](docs/decisions/0020-web-foundation.md) Web foundation: Next.js 16 with shadcn (Base UI), next-intl (`en`, `tr` in the URL), next-themes, a deep teal OKLCH palette whose tokens meet WCAG AA in both themes, Bulletproof React folders with ESLint-enforced import direction and kebab-case names, Vitest, the `web-*` make targets.
 - [0021](docs/decisions/0021-web-data-access.md) Web data access: the web origin forwards `/api/v1` to the API (`API_ORIGIN`), types generated from the OpenAPI (response members required), `openapi-fetch` with `ApiError`, TanStack Query per operation, react-hook-form with zod and 422s written to fields, list state in the URL.
 
 ## Open topics

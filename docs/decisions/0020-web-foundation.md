@@ -1,6 +1,6 @@
 # 0020. Web foundation
 
-Status: accepted, 2027-01-01; the theme provider wrapper, a darker light primary and the checkbox border added with the todos screen, 2027-01-01.
+Status: accepted, 2027-01-01; the theme provider wrapper and a darker light primary added with the todos screen, 2027-01-01; the contrast rule with new destructive and input tokens, `web/CLAUDE.md`, and `card` and `lib/utils.ts` removed after the branch review, 2027-01-02.
 
 The Next.js web app in `web/`: its stack, structure, internationalisation, theme, palette and commands. How the web app talks to the Go API, and the todos screen, are in 0021.
 
@@ -17,7 +17,7 @@ The Next.js web app in `web/`: its stack, structure, internationalisation, theme
 - A dependency is added at its latest release (0017) with pnpm's default caret range; `pnpm-lock.yaml` is committed and installs use `--frozen-lockfile`. pnpm 12 stops on a dependency build script that is not listed, so `pnpm-workspace.yaml`'s `allowBuilds` lists each one as `false`; their prebuilt binaries are used.
 - The app was created with the official CLIs and then trimmed (create-next-app's demo page, SVGs and README removed):
   - `pnpm create next-app@16.5.3 web --ts --tailwind --eslint --app --src-dir --import-alias "@/*" --use-pnpm --disable-git --no-react-compiler --no-agents-md --no-agent-feedback --yes`
-  - in `web/`: `pnpm dlx shadcn@latest init --base base --preset nova --no-rtl --no-monorepo`, then `pnpm dlx shadcn@latest add button card dropdown-menu`.
+  - in `web/`: `pnpm dlx shadcn@latest init --base base --preset nova --no-rtl --no-monorepo`, then `pnpm dlx shadcn@latest add button card dropdown-menu` (`card` was removed later, unused).
 - shadcn components are added only with `pnpm dlx shadcn@latest add <name>` and are not edited by hand.
 
 ### Structure
@@ -36,12 +36,13 @@ web/
     config/                 environment and app constants
     features/<feature>/     one folder per feature, with api/, components/, hooks/, types/, utils/ as needed
     hooks/, types/, utils/  shared code
-    lib/                    preconfigured libraries: lib/i18n/ (next-intl), lib/utils.ts (shadcn's cn)
+    lib/                    preconfigured libraries: lib/i18n/ (next-intl), lib/api-client.ts (0021)
     testing/                test setup and helpers
     proxy.ts                the next-intl locale middleware (Next 16's proxy)
 ```
 
 - A folder is created with its first file: `config/`, `hooks/` and `utils/` do not exist yet.
+- `cn` is imported from the `cn` package everywhere, as shadcn 4.24 generates it. `lib/utils.ts`, which `shadcn init` writes as a re-export, is removed: nothing imports it, and `shadcn add` works without it.
 - `proxy.ts` sits in `src/`, beside `app/`: with a `src/` directory, Next reads the proxy only from there.
 - Import direction, enforced by ESLint's `import/no-restricted-paths`: shared code (`components`, `config`, `hooks`, `lib`, `types`, `utils`) → `features` → `app`. A feature never imports another feature (one zone per folder under `src/features`, read from the file system, so a new feature needs no configuration change); `features` never imports `app`; shared code never imports `features` or `app`. `testing` is not restricted.
 - File and folder names under `src/` are kebab-case, enforced by `eslint-plugin-check-file`; under `src/app/` Next's folder conventions (`[locale]`, `(group)`) are allowed, and middle extensions (`.test`) are ignored.
@@ -65,9 +66,13 @@ web/
 ### Palette
 
 - One colour: deep teal, OKLCH hue 185. Every shadcn token, from `--background` to `--sidebar-ring` with `--chart-1` to `--chart-5`, is defined in OKLCH for `:root` and `.dark` in `src/app/globals.css`. Components use the token names (`bg-primary`, `text-muted-foreground`), never raw colours.
-- Neutrals carry a chroma of 0.002 to 0.02 at hue 185. Primary is `oklch(0.43 0.075 185)` in light (0.075 is the largest chroma sRGB holds at that lightness) and `oklch(0.74 0.11 185)` in dark; the charts are a lightness ramp of the same hue; destructive keeps shadcn's red.
-- WCAG 2 contrast, light / dark: body text 17.3 / 17.0; primary button text 7.5 / 8.5 at rest and at least 4.6 / 5.8 while hovered (shadcn's `hover:bg-primary/80` over the background or a card); muted text at least 5.7 / 6.3 on every surface it sits on.
-- A checkbox whose border is its only mark (the todo checkbox) gets `className="border-muted-foreground/70"` where it is used: shadcn's `border-input` gives 1.3:1 against a card, this gives 3.2 / 3.8:1 (WCAG 1.4.11 asks 3:1).
+- Neutrals carry a chroma of 0.002 to 0.02 at hue 185. Primary is `oklch(0.43 0.075 185)` in light (0.075 is the largest chroma sRGB holds at that lightness) and `oklch(0.74 0.11 185)` in dark; the charts are a lightness ramp of the same hue. Destructive is `oklch(0.48 0.19 27.3)` in light and `oklch(0.82 0.1 22.2)` in dark, both inside sRGB. `--input`, the border of every form control, is `oklch(0.64 0.015 185)` in light and `oklch(0.52 0.02 185)` in dark.
+- The rule: every token meets WCAG AA in both themes, 4.5:1 for text and 3:1 for a control's border (WCAG 1.4.11), in every state a generated component draws, hover included. A token that fails moves; the generated component is not edited. The controller set the rule in the branch review of 2027-01-01; the owner confirms it, and the deeper light primary it led to, at the pull request (0002).
+- WCAG 2 contrast, light / dark:
+  - body text 17.3 / 17.0; muted text at least 5.7 / 6.3 on every surface it sits on;
+  - primary button text 7.5 / 8.5 at rest, at least 4.6 / 5.8 hovered (shadcn's `hover:bg-primary/80` over the background or a card);
+  - the soft destructive button's text at least 5.6 / 5.9 at rest and 4.7 / 4.6 hovered (`bg-destructive/10` and `/20` in light, `/20` and `/30` in dark, on the dialog footer); destructive text on the background 6.9 / 10.5;
+  - a control's border (`border-input`) 3.2 / 3.5 against the background and 3.3 / 3.2 against a card.
 
 ### Tests
 
@@ -86,7 +91,7 @@ web/
 ### Generated and framework files
 
 - `src/components/ui/` (shadcn, left out of Prettier), `src/types/api.ts` (openapi-typescript, left out of Prettier, 0021), `pnpm-lock.yaml` and `pnpm-workspace.yaml` (pnpm, left out of Prettier), `next-env.d.ts` and `.next/` (Next, gitignored in `web/.gitignore`).
-- `web/AGENTS.md` is written by `next dev` on every run; it is committed so the tree stays clean. Claude Code does not read it.
+- `web/AGENTS.md` is written by `next dev` on every run; it is committed so the tree stays clean. `web/CLAUDE.md` holds `@AGENTS.md`, so Claude Code reads those rules when it works in `web/`.
 
 ### Done
 
@@ -98,7 +103,7 @@ A web change is done when `make web-lint`, `make web-test` and `make web-build` 
 - The owner's earlier Next.js project uses the same stack (shadcn on Base UI, next-intl, next-themes, Tailwind v4, ESLint with check-file and `no-restricted-paths`, Prettier, Vitest), so the reference follows it.
 - Keeping what the official CLIs generate, trimmed, lets a new project reproduce the app by running the same commands.
 - OKLCH lightness is perceptually even, so one hue at different lightness gives a coherent palette whose contrast can be computed before anyone looks at it.
-- The light primary started at `oklch(0.52 0.09 185)`. The generated button's hover, `bg-primary/80`, then dropped its text to 3.5:1. The generated button is not edited, so the token went darker until the hover stays at AA (4.5:1) on both the background and a card.
+- The light primary started at `oklch(0.52 0.09 185)`. The generated button's hover, `bg-primary/80`, then dropped its text to 3.5:1. The generated button is not edited, so the token went darker until the hover stays at AA (4.5:1) on both the background and a card. The same rule moved shadcn's destructive red (3.7:1 light and 4.3:1 dark on its soft button, lower hovered) and `--input` (1.3:1 light, 1.6:1 dark), which also made a checkbox's border visible without a class of its own.
 - `/` always leads to the default locale, as the owner's requirements state; the URL alone decides the language.
 
 ## Where it lives

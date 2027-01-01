@@ -1,6 +1,6 @@
 # 0021. Web data access
 
-Status: accepted, 2027-01-01.
+Status: accepted, 2027-01-01; after the branch review, 2027-01-02: the list state kept on a locale switch, body-less error answers, modified clicks on page links, an emptied page, and the simpler 422 mapping.
 
 How the web app (0020) reaches the Go API, types its answers, reads and writes data, and turns API errors into form errors and toasts. The todos screen is the example of every piece.
 
@@ -9,7 +9,7 @@ How the web app (0020) reaches the Go API, types its answers, reads and writes d
 ### From the browser to the API
 
 - The browser calls only the web app's own origin, under `/api/v1/...`. `next.config.ts` has one `rewrites` rule that forwards `/api/v1/:path*` to `${API_ORIGIN}/api/v1/:path*`.
-- `API_ORIGIN` is the Go API's origin. It defaults to `http://localhost:8080`, the main checkout's API; `make web-dev` sets it to `http://localhost:$API_PORT`, the checkout's own API (0015).
+- `API_ORIGIN` is the Go API's origin. It defaults to `http://localhost:8080`, the API's default port in `.env.development`; `make web-dev` sets it to `http://localhost:$API_PORT`, the checkout's own API (0015).
 - `next build` writes the rewrite's destination into `.next/routes-manifest.json`, so `API_ORIGIN` is read when the app is built, not when it starts. The web production image (its own slice, 0014, 0015) passes it at build time.
 - There are no Next.js API routes and no business logic in Next.js. The Go API has no CORS: it only ever sees requests the web server forwards.
 
@@ -20,12 +20,12 @@ How the web app (0020) reaches the Go API, types its answers, reads and writes d
 
 ### HTTP
 
-- `web/src/lib/api-client.ts` holds the one typed client, `api = createClient<paths>({ baseUrl: "/api/v1" })` from `openapi-fetch`, and `ApiError`, which carries the HTTP status and the problem+json body (0009).
-- Each operation calls the client and throws for a non-2xx answer: `const { data, error, response } = await api.GET(...)`, then `if (error) throw new ApiError(response.status, error)`, then `return data`.
+- `web/src/lib/api-client.ts` holds the one typed client, `api = createClient<paths>({ baseUrl: "/api/v1" })` from `openapi-fetch`, and `ApiError`, which carries the HTTP status and, when the answer has one, the problem+json body (0009).
+- Each operation calls the client and throws for a non-2xx answer: `const { data, error, response } = await api.GET(...)`, then `if (error || !response.ok) throw new ApiError(response.status, error)`, then `return data`. `openapi-fetch` answers a non-2xx response without a body with `error: undefined`, so `response.ok` is checked too; checking `error` keeps `data` narrowed to the success type.
 
 ### Reading and writing
 
-- TanStack Query for every read (`useQuery`) and write (`useMutation`). `components/query-provider.tsx` creates one `QueryClient` per browser tab, with the library's default options. The root layout renders it inside `NextIntlClientProvider` and the theme provider, with the `Toaster` beside it.
+- TanStack Query for every read (`useQuery`) and write (`useMutation`). `components/query-provider.tsx` creates one `QueryClient` per browser tab, with the library's default options. The root layout, `[locale]/layout.tsx`, renders it inside `NextIntlClientProvider` and the theme provider, with the `Toaster` beside it. A locale switch remounts that layout, so it starts with a new, empty cache and fetches again.
 - One file per operation in `features/<feature>/api/`, as Bulletproof React does: `get-todos.ts` (`getTodosQueryOptions`, `useTodos`, the `TodosQuery` type), `create-todo.ts` (`createTodoInputSchema`, `useCreateTodo`), `update-todo.ts` (`useUpdateTodo`), `delete-todo.ts` (`useDeleteTodo`).
 - A list's query key is `[<resource>, query]` (`["todos", { page, limit, sort, order, completed }]`). Writes wait for the server and then invalidate `[<resource>]`: a create or delete on success, an update on settle. The hook returns the invalidation's promise, so the mutation stays pending until the list has been fetched again.
 - Completing a todo is optimistic in the UI only: while the update is pending, the checkbox shows the value sent (`toggle.variables.completed`). Nothing is written into the cache. An error rolls it back by itself, and the invalidation on settle brings the server's value.
@@ -36,19 +36,21 @@ How the web app (0020) reaches the Go API, types its answers, reads and writes d
 - react-hook-form with zod through `zodResolver` (`@hookform/resolvers`), rendered with shadcn's `field` components and `Controller`. Forms set `noValidate`, so zod validates in the app's language.
 - An operation's input schema lives in its `api/` file and mirrors the API's DTO rules (0010). A title is required, not blank, and at most 200 characters. Characters are counted as code points (`[...title].length`), as Go's validator counts runes, so an emoji counts once. Editing a title reuses `createTodoInputSchema`, because a PATCH member follows its create rules.
 - A schema's messages are the API's error codes (`required`, `too_long`, `invalid`). A client error and a server error then render through the same ICU `select` message (`todos.titleError`), and an unknown code falls to its `other` branch.
-- `setFieldErrors(error, form.setError)` in `lib/api-client.ts` writes a `/problems/validation-error` answer to the form: each body pointer becomes a field (`#/title` → `title`, `#/a/b` → `a.b`) with its code as the message. It answers whether it wrote any field.
+- `setFieldErrors(error, form.setError)` in `lib/api-client.ts` writes a `/problems/validation-error` answer to the form: each body pointer becomes a field by dropping its `#/` (`#/title` → `title`), with its code as the message. It answers whether it wrote any field. A form with nested members maps their pointers when one exists.
 - Every other write error is a toast (`sonner`, shadcn's `Toaster` in the root layout), with a message that names the failure and the recovery. A failed read shows an error state with a retry button.
 
 ### List state in the URL
 
 - A list's state is its URL's search params: `page`, `sort`, `order`, `completed` (`?page=2&sort=title`). `features/todos/utils/todos-query.ts` turns them into the API query (`toTodosQuery`). An absent or invalid value falls back to the API's default, the order defaults per sort as the API's does, and `limit` is fixed at 20 and never in the URL.
 - A change is written with `window.history.pushState`, which Next.js syncs with `useSearchParams` without a server round trip; Back undoes it. Changing the filter, the sort or the order drops `page`; changing the sort also drops `order`.
-- Page links are shadcn `pagination` links with `href="?page=n"`; a click pushes the same way and scrolls to the top. A page past the last shows an empty state with the pagination.
+- Page links are shadcn `pagination` links with `href="?page=n"`. A plain click pushes the same way and scrolls to the top; a Cmd, Ctrl or Shift click is left to the browser, which opens the link in a new tab or window. A page past the last shows an empty state with the pagination.
+- Deleting the only todo on a page after the first replaces the URL with the previous page (`replaceState`, so Back skips the emptied page).
+- Switching locale keeps the search params: `LocaleSwitcher` replaces `${pathname}${window.location.search}`, and next-intl adds the locale prefix.
 - Dates are formatted by next-intl's `useFormatter` in the browser's time zone, passed explicitly. The list renders only in the browser, and next-intl's configured zone would be the server's, which for a prerendered page is the build machine's.
 
 ### Tests
 
-- Vitest next to the code (0020): `lib/api-client.test.ts` (the 422 function), `features/todos/utils/todos-query.test.ts` (defaults, fallbacks, the order per sort), and `features/todos/components/create-todo-form.test.tsx`. The form test replaces `useCreateTodo` with `vi.mock` and keeps the rest of the module through `importOriginal`, so it uses the real schema. It checks the client validation message and the submitted value.
+- Vitest next to the code (0020): `lib/api-client.test.ts` (the 422 function), `features/todos/utils/todos-query.test.ts` (defaults, fallbacks, the order per sort), `components/locale-switcher.test.tsx` (the search params kept on a locale switch), and `features/todos/components/create-todo-form.test.tsx`. The form test replaces `useCreateTodo` with `vi.mock` and keeps the rest of the module through `importOriginal`, so it uses the real schema. It checks the client validation message and the submitted value.
 - No MSW and no browser e2e yet. The Playwright e2e comes with its own slice (0015, 0016).
 
 ## Why
@@ -62,8 +64,8 @@ How the web app (0020) reaches the Go API, types its answers, reads and writes d
 
 ## Where it lives
 
-- `web/next.config.ts` (the rewrite), `Makefile` (`generate`, `web-dev`), `web/package.json` (`generate`).
-- `web/src/types/api.ts` (generated), `web/src/lib/api-client.ts`, `web/src/components/query-provider.tsx`, `web/src/app/[locale]/layout.tsx`.
+- `web/next.config.ts` (the rewrite), `Makefile` (`generate`, which depends on `web-install` because `openapi-typescript` runs from `web/node_modules`; `web-dev`), `web/package.json` (`generate`).
+- `web/src/types/api.ts` (generated), `web/src/lib/api-client.ts`, `web/src/components/query-provider.tsx`, `web/src/components/locale-switcher.tsx`, `web/src/app/[locale]/layout.tsx`.
 - `web/src/features/todos/`: `api/` (one file per operation), `components/` (`create-todo-form.tsx`, `todos-toolbar.tsx`, `todos-list.tsx`, `todo-item.tsx`, `update-todo-form.tsx`, `delete-todo.tsx`, `todos-pagination.tsx`), `utils/todos-query.ts`; the route `web/src/app/[locale]/todos/page.tsx` (`noindex`).
 - `internal/adapters/http/todo/dto.go` (`binding:"required"`), `api/`.
 - shadcn components added for the screen: `pnpm dlx shadcn@latest add alert-dialog pagination sonner checkbox input field skeleton tabs select empty` (`label` and `separator` come with `field`).

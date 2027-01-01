@@ -1,6 +1,6 @@
 # 0015. Development environment
 
-Status: accepted, 2026-12-27; the web port added, 2027-01-01; `API_ORIGIN` for the web, 2027-01-01. The e2e part comes with the frontend.
+Status: accepted, 2026-12-27; the web port added, 2027-01-01; `API_ORIGIN` for the web, 2027-01-01. The e2e part comes with the web production image.
 
 ## Decision
 
