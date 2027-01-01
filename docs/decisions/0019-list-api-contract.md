@@ -1,6 +1,6 @@
 # 0019. List API contract
 
-Status: accepted, 2027-01-01, after the owner's reviews of PR #9.
+Status: accepted, 2027-01-01, after the owner's reviews of PR #9; response members marked required in the OpenAPI, 2027-01-01 (0021).
 
 The contract for every list endpoint under `/api/v1`, and for every lookup, update and delete of a single resource, in this repository and in the projects copied from it. The todo endpoints are the example. Errors follow 0009, bodies 0010, data 0012.
 
@@ -20,7 +20,7 @@ The contract for every list endpoint under `/api/v1`, and for every lookup, upda
 - The answer is 200 with `{"items": [...], "page": 2, "limit": 20, "total": 57}`: each item has the shape of the single-resource response, `items` is never `null`, `page` and `limit` are the values applied, and `total` counts the resources that match the filter. A page past the last answers `"items": []` with the real `total`.
 - Every sort ends with `id` in the same direction (`ORDER BY created_at DESC, id DESC`). `title` sorts by the column's ICU collation, `und-x-icu`, in the index and in every environment (0012).
 - The page and `total` are two statements on the pool (0012); a write between them can make `total` differ by the rows written.
-- Resource and list responses contain every member. A member without a value is `null`, never left out: a pointer tagged `extensions:"nullable"`. Arrays and booleans are never `null`.
+- Resource and list responses contain every member. A member without a value is `null`, never left out: a pointer tagged `extensions:"nullable"`. Arrays and booleans are never `null`. Every member is marked required in the OpenAPI with `binding:"required"` (0021).
 - A single resource: `GET` answers 200 with it, `PATCH` 200 (0010), `DELETE` 204 with no body. The handler parses the id with `uuid.Parse` and passes on `id.String()`, the canonical form. An id it cannot parse, or that no row has, is a 404 `/problems/not-found`; the id is checked before a body is read. The last write wins: there is no ETag yet.
 
 ## Why
@@ -33,4 +33,4 @@ The contract for every list endpoint under `/api/v1`, and for every lookup, upda
 ## Where it lives
 
 - `internal/adapters/http/todo/` (`dto.go`, `handler.go`), `internal/adapters/http/validation/validation.go`, `internal/adapters/http/problem/problem.go`, `internal/core/ports/todo.go`, `internal/adapters/database/todo/repository.go`, `internal/adapters/database/migrations/20261230210551_index_todos.sql`.
-- Open, listed in CLAUDE.md: whether the OpenAPI marks response members `required`; the OpenAPI 3.1 null form `type: [T, "null"]` once swag can write it; ETag and `If-Match`.
+- Open, listed in CLAUDE.md: the OpenAPI 3.1 null form `type: [T, "null"]` once swag can write it; ETag and `If-Match`.

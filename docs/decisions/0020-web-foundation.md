@@ -1,8 +1,8 @@
 # 0020. Web foundation
 
-Status: accepted, 2027-01-01.
+Status: accepted, 2027-01-01; the theme provider wrapper, a darker light primary and the checkbox border added with the todos screen, 2027-01-01.
 
-The Next.js web app in `web/`: its stack, structure, internationalisation, theme, palette and commands. The todo screens and how the web app talks to the Go API are decided separately.
+The Next.js web app in `web/`: its stack, structure, internationalisation, theme, palette and commands. How the web app talks to the Go API, and the todos screen, are in 0021.
 
 ## Decision
 
@@ -32,7 +32,7 @@ web/
     app/globals.css         Tailwind, the shadcn tokens and the palette
     components/ui/          shadcn components, generated
     components/layouts/     shared layout pieces (header.tsx)
-    components/             other shared components (theme-toggle.tsx, locale-switcher.tsx)
+    components/             other shared components (theme-toggle.tsx, locale-switcher.tsx, theme-provider.tsx, query-provider.tsx)
     config/                 environment and app constants
     features/<feature>/     one folder per feature, with api/, components/, hooks/, types/, utils/ as needed
     hooks/, types/, utils/  shared code
@@ -41,7 +41,7 @@ web/
     proxy.ts                the next-intl locale middleware (Next 16's proxy)
 ```
 
-- A folder is created with its first file: `config/`, `features/`, `hooks/`, `types/` and `utils/` do not exist yet.
+- A folder is created with its first file: `config/`, `hooks/` and `utils/` do not exist yet.
 - `proxy.ts` sits in `src/`, beside `app/`: with a `src/` directory, Next reads the proxy only from there.
 - Import direction, enforced by ESLint's `import/no-restricted-paths`: shared code (`components`, `config`, `hooks`, `lib`, `types`, `utils`) → `features` → `app`. A feature never imports another feature (one zone per folder under `src/features`, read from the file system, so a new feature needs no configuration change); `features` never imports `app`; shared code never imports `features` or `app`. `testing` is not restricted.
 - File and folder names under `src/` are kebab-case, enforced by `eslint-plugin-check-file`; under `src/app/` Next's folder conventions (`[locale]`, `(group)`) are allowed, and middle extensions (`.test`) are ignored.
@@ -59,13 +59,15 @@ web/
 ### Theme
 
 - next-themes' `ThemeProvider` in the root layout: `attribute="class"`, `defaultTheme="system"`, `enableSystem`, `disableTransitionOnChange`. Its inline script sets the class before the first paint, and `<html suppressHydrationWarning>` accepts the class the server did not render.
+- The layout uses it through `components/theme-provider.tsx`, which passes `scriptProps={{ type: "text/plain" }}` in the browser only. Switching locale remounts the `[locale]` root layout on the client, which renders the inline script again, and React 19 logs "Encountered a script tag" in development (pacocoursey/next-themes#397). The client's copy becomes an inert data block, which React accepts; only the server's copy, which stays executable, ever runs. The owner's earlier project does the same.
 - `ThemeToggle` offers light, dark and system; `LocaleSwitcher` offers English and Türkçe and replaces the locale on the current path. Both are in the header (`components/layouts/header.tsx`).
 
 ### Palette
 
 - One colour: deep teal, OKLCH hue 185. Every shadcn token, from `--background` to `--sidebar-ring` with `--chart-1` to `--chart-5`, is defined in OKLCH for `:root` and `.dark` in `src/app/globals.css`. Components use the token names (`bg-primary`, `text-muted-foreground`), never raw colours.
-- Neutrals carry a chroma of 0.002 to 0.02 at hue 185. Primary is `oklch(0.52 0.09 185)` in light (0.09 is the largest chroma sRGB holds at that lightness) and `oklch(0.74 0.11 185)` in dark; the charts are a lightness ramp of the same hue; destructive keeps shadcn's red.
-- WCAG 2 contrast, light / dark: body text 17.3 / 17.0; primary button text 5.0 / 8.5; muted text at least 5.7 / 6.3 on every surface it sits on.
+- Neutrals carry a chroma of 0.002 to 0.02 at hue 185. Primary is `oklch(0.43 0.075 185)` in light (0.075 is the largest chroma sRGB holds at that lightness) and `oklch(0.74 0.11 185)` in dark; the charts are a lightness ramp of the same hue; destructive keeps shadcn's red.
+- WCAG 2 contrast, light / dark: body text 17.3 / 17.0; primary button text 7.5 / 8.5 at rest and at least 4.6 / 5.8 while hovered (shadcn's `hover:bg-primary/80` over the background or a card); muted text at least 5.7 / 6.3 on every surface it sits on.
+- A checkbox whose border is its only mark (the todo checkbox) gets `className="border-muted-foreground/70"` where it is used: shadcn's `border-input` gives 1.3:1 against a card, this gives 3.2 / 3.8:1 (WCAG 1.4.11 asks 3:1).
 
 ### Tests
 
@@ -83,7 +85,7 @@ web/
 
 ### Generated and framework files
 
-- `src/components/ui/` (shadcn, left out of Prettier), `pnpm-lock.yaml` and `pnpm-workspace.yaml` (pnpm, left out of Prettier), `next-env.d.ts` and `.next/` (Next, gitignored in `web/.gitignore`).
+- `src/components/ui/` (shadcn, left out of Prettier), `src/types/api.ts` (openapi-typescript, left out of Prettier, 0021), `pnpm-lock.yaml` and `pnpm-workspace.yaml` (pnpm, left out of Prettier), `next-env.d.ts` and `.next/` (Next, gitignored in `web/.gitignore`).
 - `web/AGENTS.md` is written by `next dev` on every run; it is committed so the tree stays clean. Claude Code does not read it.
 
 ### Done
@@ -96,6 +98,7 @@ A web change is done when `make web-lint`, `make web-test` and `make web-build` 
 - The owner's earlier Next.js project uses the same stack (shadcn on Base UI, next-intl, next-themes, Tailwind v4, ESLint with check-file and `no-restricted-paths`, Prettier, Vitest), so the reference follows it.
 - Keeping what the official CLIs generate, trimmed, lets a new project reproduce the app by running the same commands.
 - OKLCH lightness is perceptually even, so one hue at different lightness gives a coherent palette whose contrast can be computed before anyone looks at it.
+- The light primary started at `oklch(0.52 0.09 185)`. The generated button's hover, `bg-primary/80`, then dropped its text to 3.5:1. The generated button is not edited, so the token went darker until the hover stays at AA (4.5:1) on both the background and a card.
 - `/` always leads to the default locale, as the owner's requirements state; the URL alone decides the language.
 
 ## Where it lives
