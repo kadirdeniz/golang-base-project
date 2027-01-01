@@ -3,9 +3,9 @@ import { Geist, Geist_Mono } from "next/font/google"
 import { notFound } from "next/navigation"
 import { hasLocale, NextIntlClientProvider } from "next-intl"
 import { getTranslations } from "next-intl/server"
-import { ThemeProvider } from "next-themes"
 
 import { Header } from "@/components/layouts/header"
+import { ThemeProvider } from "@/components/theme-provider"
 import { routing } from "@/lib/i18n/routing"
 
 import "../globals.css"
