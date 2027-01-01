@@ -16,13 +16,16 @@ var codes = map[string]string{
 	"max":      "too_long",
 }
 
-var pathReplacer = strings.NewReplacer("[", ".", "]", "")
+const parameterMark = "?"
+
+var pathReplacer = strings.NewReplacer("[", ".", "]", "", parameterMark, "")
 
 var nameTags = []string{"json", "query", "uri"}
 
 type FieldError struct {
-	Path []string
-	Code string
+	Path      []string
+	Code      string
+	Parameter bool
 }
 
 type Errors []FieldError
@@ -64,8 +67,9 @@ func (v *Validator) Validate(out any) error {
 	fieldErrors := make(Errors, 0, len(validationErrors))
 	for _, e := range validationErrors {
 		fieldErrors = append(fieldErrors, FieldError{
-			Path: path(e.Namespace()),
-			Code: code(e.Tag()),
+			Path:      path(e.Namespace()),
+			Code:      code(e.Tag()),
+			Parameter: strings.HasPrefix(e.Field(), parameterMark),
 		})
 	}
 
@@ -79,9 +83,14 @@ func noControl(fl validator.FieldLevel) bool {
 func fieldName(field reflect.StructField) string {
 	for _, tag := range nameTags {
 		name, _, _ := strings.Cut(field.Tag.Get(tag), ",")
-		if name != "" && name != "-" {
-			return name
+		if name == "" || name == "-" {
+			continue
 		}
+		if tag != "json" {
+			return parameterMark + name
+		}
+
+		return name
 	}
 
 	return ""

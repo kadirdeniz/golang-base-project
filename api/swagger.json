@@ -133,7 +133,7 @@
                         }
                     },
                     {
-                        "description": "The page size; a larger value is lowered to 100",
+                        "description": "The page size",
                         "in": "query",
                         "name": "limit",
                         "schema": {
@@ -188,7 +188,7 @@
                         },
                         "description": "OK"
                     },
-                    "400": {
+                    "422": {
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -196,7 +196,7 @@
                                 }
                             }
                         },
-                        "description": "Bad Request"
+                        "description": "Unprocessable Entity"
                     },
                     "500": {
                         "content": {
@@ -342,16 +342,6 @@
                     "204": {
                         "description": "No Content"
                     },
-                    "400": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/problem.Details"
-                                }
-                            }
-                        },
-                        "description": "Bad Request"
-                    },
                     "404": {
                         "content": {
                             "application/json": {
@@ -412,16 +402,6 @@
                         },
                         "description": "OK"
                     },
-                    "400": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/problem.Details"
-                                }
-                            }
-                        },
-                        "description": "Bad Request"
-                    },
                     "404": {
                         "content": {
                             "application/json": {
@@ -459,7 +439,6 @@
                 ]
             },
             "patch": {
-                "description": "The body is a JSON merge patch; application/merge-patch+json is accepted with the same semantics as application/json.",
                 "parameters": [
                     {
                         "description": "The todo's id",

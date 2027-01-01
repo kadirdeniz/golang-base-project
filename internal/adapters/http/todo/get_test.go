@@ -57,22 +57,13 @@ func TestGet(t *testing.T) {
 		require.JSONEq(t, `{"type":"/problems/not-found","title":"The resource was not found.","status":404,"requestId":"test-request-id"}`, resp.Body)
 	})
 
-	t.Run("answers 400 for an id that is not a UUID", func(t *testing.T) {
+	t.Run("answers 404 for an id that is not a UUID without calling the service", func(t *testing.T) {
 		t.Parallel()
 
 		resp := send(t, todomocks.NewService(t), nethttp.MethodGet, "/api/v1/todos/not%20a%20uuid", "", "")
 
-		require.Equal(t, nethttp.StatusBadRequest, resp.StatusCode)
-		require.JSONEq(t, `{"type":"/problems/invalid-parameters","title":"The request parameters are not valid.","status":400,"requestId":"test-request-id","errors":[{"parameter":"todoId","code":"invalid"}]}`, resp.Body)
-	})
-
-	t.Run("rejects a query parameter it does not define", func(t *testing.T) {
-		t.Parallel()
-
-		resp := send(t, todomocks.NewService(t), nethttp.MethodGet, "/api/v1/todos/"+storedTodo().ID+"?x=1", "", "")
-
-		require.Equal(t, nethttp.StatusBadRequest, resp.StatusCode)
-		require.JSONEq(t, `{"type":"/problems/invalid-parameters","title":"The request parameters are not valid.","status":400,"requestId":"test-request-id","errors":[{"parameter":"x","code":"unknown"}]}`, resp.Body)
+		require.Equal(t, nethttp.StatusNotFound, resp.StatusCode)
+		require.JSONEq(t, `{"type":"/problems/not-found","title":"The resource was not found.","status":404,"requestId":"test-request-id"}`, resp.Body)
 	})
 
 	t.Run("answers 500 when the service fails", func(t *testing.T) {

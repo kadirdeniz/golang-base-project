@@ -4,8 +4,8 @@ import (
 	"context"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 
-	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/params"
 	"github.com/kadirdeniz/golang-base-project/internal/core/entities"
 	"github.com/kadirdeniz/golang-base-project/internal/core/ports"
 	coretodo "github.com/kadirdeniz/golang-base-project/internal/core/services/todo"
@@ -42,10 +42,6 @@ func NewHandler(service Service) *Handler {
 // @Failure  503  {object} problem.Details
 // @Router   /todos [post]
 func (h *Handler) Create(c fiber.Ctx) error {
-	if err := params.Bind(c, nil, nil).Err(); err != nil {
-		return err
-	}
-
 	var req CreateRequest
 	if err := c.Bind().WithoutAutoHandling().Body(&req); err != nil {
 		return err
@@ -66,27 +62,22 @@ func (h *Handler) Create(c fiber.Ctx) error {
 // @Tags         todos
 // @Produce      json
 // @Param        page      query    int    false "The page number" minimum(1) default(1)
-// @Param        limit     query    int    false "The page size; a larger value is lowered to 100" minimum(1) maximum(100) default(20)
+// @Param        limit     query    int    false "The page size" minimum(1) maximum(100) default(20)
 // @Param        sort      query    string false "The member to sort by" Enums(createdAt,title) default(createdAt)
 // @Param        order     query    string false "The sort direction; absent means desc for createdAt and asc for title" Enums(asc,desc)
 // @Param        completed query    bool   false "Only completed (true) or open (false) todos; absent means all"
 // @Success      200       {object} ListResponse
-// @Failure      400       {object} problem.Details
+// @Failure      422       {object} problem.Details
 // @Failure      500       {object} problem.Details
 // @Failure      503       {object} problem.Details
 // @Router       /todos [get]
 func (h *Handler) List(c fiber.Ctx) error {
 	var q listQuery
-	errs := params.Bind(c, nil, &q)
-	page, ok := q.page()
-	if !ok {
-		errs = errs.Add("page", "invalid")
-	}
-	if err := errs.Err(); err != nil {
+	if err := c.Bind().WithoutAutoHandling().Query(&q); err != nil {
 		return err
 	}
 
-	query := q.toQuery(page)
+	query := q.toQuery()
 	result, err := h.service.List(c.Context(), query)
 	if err != nil {
 		return err
@@ -100,18 +91,17 @@ func (h *Handler) List(c fiber.Ctx) error {
 // @Produce  json
 // @Param    todoId path     string true "The todo's id" format(uuid)
 // @Success  200    {object} Response
-// @Failure  400    {object} problem.Details
 // @Failure  404    {object} problem.Details
 // @Failure  500    {object} problem.Details
 // @Failure  503    {object} problem.Details
 // @Router   /todos/{todoId} [get]
 func (h *Handler) Get(c fiber.Ctx) error {
-	var path todoPath
-	if err := params.Bind(c, &path, nil).Err(); err != nil {
-		return err
+	id := c.Params("todoId")
+	if uuid.Validate(id) != nil {
+		return ports.ErrNotFound
 	}
 
-	t, err := h.service.Get(c.Context(), path.ID)
+	t, err := h.service.Get(c.Context(), id)
 	if err != nil {
 		return err
 	}
@@ -120,7 +110,6 @@ func (h *Handler) Get(c fiber.Ctx) error {
 }
 
 // @Summary      Update a todo
-// @Description  The body is a JSON merge patch; application/merge-patch+json is accepted with the same semantics as application/json.
 // @Tags         todos
 // @Accept       json
 // @Produce      json
@@ -136,17 +125,17 @@ func (h *Handler) Get(c fiber.Ctx) error {
 // @Failure      503    {object} problem.Details
 // @Router       /todos/{todoId} [patch]
 func (h *Handler) Update(c fiber.Ctx) error {
-	var path todoPath
-	if err := params.Bind(c, &path, nil).Err(); err != nil {
-		return err
+	id := c.Params("todoId")
+	if uuid.Validate(id) != nil {
+		return ports.ErrNotFound
 	}
 
 	var req UpdateRequest
-	if err := c.Bind().WithoutAutoHandling().JSON(&req); err != nil {
+	if err := c.Bind().WithoutAutoHandling().Body(&req); err != nil {
 		return err
 	}
 
-	t, err := h.service.Update(c.Context(), path.ID, req.toInput())
+	t, err := h.service.Update(c.Context(), id, req.toInput())
 	if err != nil {
 		return err
 	}
@@ -158,18 +147,17 @@ func (h *Handler) Update(c fiber.Ctx) error {
 // @Tags     todos
 // @Param    todoId path string true "The todo's id" format(uuid)
 // @Success  204
-// @Failure  400    {object} problem.Details
 // @Failure  404    {object} problem.Details
 // @Failure  500    {object} problem.Details
 // @Failure  503    {object} problem.Details
 // @Router   /todos/{todoId} [delete]
 func (h *Handler) Delete(c fiber.Ctx) error {
-	var path todoPath
-	if err := params.Bind(c, &path, nil).Err(); err != nil {
-		return err
+	id := c.Params("todoId")
+	if uuid.Validate(id) != nil {
+		return ports.ErrNotFound
 	}
 
-	if err := h.service.Delete(c.Context(), path.ID); err != nil {
+	if err := h.service.Delete(c.Context(), id); err != nil {
 		return err
 	}
 

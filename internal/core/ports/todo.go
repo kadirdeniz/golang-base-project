@@ -14,18 +14,18 @@ type TodoPatch struct {
 	Completed *bool
 }
 
-type SortOrder int
+type TodoSortField string
 
 const (
-	SortAscending SortOrder = iota
-	SortDescending
+	TodoSortCreatedAt TodoSortField = "createdAt"
+	TodoSortTitle     TodoSortField = "title"
 )
 
-type TodoSortField int
+type SortOrder string
 
 const (
-	TodoSortCreatedAt TodoSortField = iota
-	TodoSortTitle
+	SortAscending  SortOrder = "asc"
+	SortDescending SortOrder = "desc"
 )
 
 type TodoListQuery struct {

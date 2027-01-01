@@ -141,7 +141,7 @@ const docTemplate = `{
                         }
                     },
                     {
-                        "description": "The page size; a larger value is lowered to 100",
+                        "description": "The page size",
                         "in": "query",
                         "name": "limit",
                         "schema": {
@@ -196,7 +196,7 @@ const docTemplate = `{
                         },
                         "description": "OK"
                     },
-                    "400": {
+                    "422": {
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -204,7 +204,7 @@ const docTemplate = `{
                                 }
                             }
                         },
-                        "description": "Bad Request"
+                        "description": "Unprocessable Entity"
                     },
                     "500": {
                         "content": {
@@ -350,16 +350,6 @@ const docTemplate = `{
                     "204": {
                         "description": "No Content"
                     },
-                    "400": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/problem.Details"
-                                }
-                            }
-                        },
-                        "description": "Bad Request"
-                    },
                     "404": {
                         "content": {
                             "application/json": {
@@ -420,16 +410,6 @@ const docTemplate = `{
                         },
                         "description": "OK"
                     },
-                    "400": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/problem.Details"
-                                }
-                            }
-                        },
-                        "description": "Bad Request"
-                    },
                     "404": {
                         "content": {
                             "application/json": {
@@ -467,7 +447,6 @@ const docTemplate = `{
                 ]
             },
             "patch": {
-                "description": "The body is a JSON merge patch; application/merge-patch+json is accepted with the same semantics as application/json.",
                 "parameters": [
                     {
                         "description": "The todo's id",

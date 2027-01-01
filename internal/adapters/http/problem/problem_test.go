@@ -15,7 +15,6 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/params"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/problem"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/validation"
 	"github.com/kadirdeniz/golang-base-project/internal/core/ports"
@@ -100,10 +99,16 @@ func TestNewErrorHandler(t *testing.T) {
 				body:   `{"type":"/problems/malformed-body","title":"The request body is not valid JSON.","status":400,"requestId":"test-request-id"}`,
 			},
 			{
-				name:   "parameter errors",
-				err:    params.Errors{{Parameter: "limit", Code: "invalid"}, {Parameter: "x", Code: "unknown"}},
-				status: nethttp.StatusBadRequest,
-				body:   `{"type":"/problems/invalid-parameters","title":"The request parameters are not valid.","status":400,"requestId":"test-request-id","errors":[{"parameter":"limit","code":"invalid"},{"parameter":"x","code":"unknown"}]}`,
+				name:   "a validation error on a query parameter, always invalid",
+				err:    validation.Errors{{Path: []string{"limit"}, Code: "too_long", Parameter: true}},
+				status: nethttp.StatusUnprocessableEntity,
+				body:   `{"type":"/problems/validation-error","title":"Your request is not valid.","status":422,"requestId":"test-request-id","errors":[{"parameter":"limit","code":"invalid"}]}`,
+			},
+			{
+				name:   "a query parameter that cannot be parsed",
+				err:    &fiber.BindError{Source: fiber.BindSourceQuery, Field: "page", Err: errors.New("invalid syntax")},
+				status: nethttp.StatusUnprocessableEntity,
+				body:   `{"type":"/problems/validation-error","title":"Your request is not valid.","status":422,"requestId":"test-request-id","errors":[{"parameter":"page","code":"invalid"}]}`,
 			},
 			{
 				name:   "a resource that does not exist",

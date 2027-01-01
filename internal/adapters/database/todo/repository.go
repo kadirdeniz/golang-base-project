@@ -3,14 +3,11 @@ package todo
 import (
 	"context"
 	"errors"
-	"fmt"
-	"math"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/kadirdeniz/golang-base-project/internal/adapters/database"
 	"github.com/kadirdeniz/golang-base-project/internal/core/entities"
 	"github.com/kadirdeniz/golang-base-project/internal/core/ports"
 )
@@ -29,7 +26,7 @@ func (r *Repository) Create(ctx context.Context, t entities.Todo) (entities.Todo
 		completedAt = &t.CompletedAt
 	}
 
-	rows, _ := database.Conn(ctx, r.pool).Query(ctx,
+	rows, _ := r.pool.Query(ctx,
 		`INSERT INTO todos (id, title, completed_at) VALUES ($1, $2, $3) RETURNING id, title, completed_at, created_at, updated_at`,
 		t.ID, t.Title, completedAt,
 	)
@@ -43,7 +40,7 @@ func (r *Repository) Create(ctx context.Context, t entities.Todo) (entities.Todo
 }
 
 func (r *Repository) Get(ctx context.Context, id string) (entities.Todo, error) {
-	rows, _ := database.Conn(ctx, r.pool).Query(ctx,
+	rows, _ := r.pool.Query(ctx,
 		`SELECT id, title, completed_at, created_at, updated_at FROM todos WHERE id = $1`,
 		id,
 	)
@@ -52,30 +49,10 @@ func (r *Repository) Get(ctx context.Context, id string) (entities.Todo, error) 
 }
 
 func (r *Repository) List(ctx context.Context, query ports.TodoListQuery) (ports.TodoPage, error) {
-	orders, ok := listOrders[query.Sort]
-	if !ok {
-		return ports.TodoPage{}, fmt.Errorf("unknown todo sort field %d", query.Sort)
-	}
-	orderBy, ok := orders[query.Order]
-	if !ok {
-		return ports.TodoPage{}, fmt.Errorf("unknown sort order %d", query.Order)
-	}
-	if query.Page < 1 {
-		return ports.TodoPage{}, fmt.Errorf("todo list page %d is below 1", query.Page)
-	}
-	if query.Limit < 1 {
-		return ports.TodoPage{}, fmt.Errorf("todo list limit %d is below 1", query.Limit)
-	}
-
-	var where string
-	if query.Completed != nil {
-		where = ` WHERE ` + completionConditions[*query.Completed]
-	}
-
-	conn := database.Conn(ctx, r.pool)
-	rows, _ := conn.Query(ctx,
-		`SELECT id, title, completed_at, created_at, updated_at FROM todos`+where+` ORDER BY `+orderBy+` LIMIT @limit OFFSET @offset`,
-		pgx.NamedArgs{"limit": query.Limit, "offset": pageOffset(query.Page, query.Limit)},
+	args := pgx.NamedArgs{"completed": query.Completed, "limit": query.Limit, "offset": (query.Page - 1) * query.Limit}
+	rows, _ := r.pool.Query(ctx,
+		`SELECT id, title, completed_at, created_at, updated_at FROM todos`+listFilter+orderBy(query)+` LIMIT @limit OFFSET @offset`,
+		args,
 	)
 	found, err := pgx.CollectRows(rows, pgx.RowToStructByName[schema])
 	if err != nil {
@@ -83,7 +60,7 @@ func (r *Repository) List(ctx context.Context, query ports.TodoListQuery) (ports
 	}
 
 	var total int
-	if err := conn.QueryRow(ctx, `SELECT count(*) FROM todos`+where).Scan(&total); err != nil {
+	if err := r.pool.QueryRow(ctx, `SELECT count(*) FROM todos`+listFilter, args).Scan(&total); err != nil {
 		return ports.TodoPage{}, err
 	}
 
@@ -96,7 +73,7 @@ func (r *Repository) List(ctx context.Context, query ports.TodoListQuery) (ports
 }
 
 func (r *Repository) Update(ctx context.Context, id string, patch ports.TodoPatch) (entities.Todo, error) {
-	rows, _ := database.Conn(ctx, r.pool).Query(ctx,
+	rows, _ := r.pool.Query(ctx,
 		`UPDATE todos SET
 			title = coalesce($2::text, title),
 			completed_at = CASE WHEN $3::boolean IS NULL THEN completed_at WHEN $3::boolean THEN coalesce(completed_at, now()) ELSE NULL END,
@@ -110,7 +87,7 @@ func (r *Repository) Update(ctx context.Context, id string, patch ports.TodoPatc
 }
 
 func (r *Repository) Delete(ctx context.Context, id string) error {
-	tag, err := database.Conn(ctx, r.pool).Exec(ctx, `DELETE FROM todos WHERE id = $1`, id)
+	tag, err := r.pool.Exec(ctx, `DELETE FROM todos WHERE id = $1`, id)
 	if err != nil {
 		return err
 	}
@@ -133,27 +110,17 @@ func collectTodo(rows pgx.Rows) (entities.Todo, error) {
 	return toDomain(row), nil
 }
 
-var listOrders = map[ports.TodoSortField]map[ports.SortOrder]string{
-	ports.TodoSortCreatedAt: {
-		ports.SortAscending:  `created_at ASC, id ASC`,
-		ports.SortDescending: `created_at DESC, id DESC`,
-	},
-	ports.TodoSortTitle: {
-		ports.SortAscending:  `title ASC, id ASC`,
-		ports.SortDescending: `title DESC, id DESC`,
-	},
-}
+const listFilter = ` WHERE (@completed::boolean IS NULL OR (completed_at IS NOT NULL) = @completed)`
 
-var completionConditions = map[bool]string{
-	true:  `completed_at IS NOT NULL`,
-	false: `completed_at IS NULL`,
-}
-
-func pageOffset(page, limit int) int64 {
-	skipped := int64(page - 1)
-	if skipped > math.MaxInt64/int64(limit) {
-		return math.MaxInt64
+func orderBy(query ports.TodoListQuery) string {
+	column := `created_at`
+	if query.Sort == ports.TodoSortTitle {
+		column = `title`
+	}
+	direction := ` ASC`
+	if query.Order == ports.SortDescending {
+		direction = ` DESC`
 	}
 
-	return skipped * int64(limit)
+	return ` ORDER BY ` + column + direction + `, id` + direction
 }

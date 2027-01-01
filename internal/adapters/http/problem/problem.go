@@ -10,7 +10,6 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/requestid"
 	"github.com/gofiber/utils/v2"
 
-	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/params"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/validation"
 	"github.com/kadirdeniz/golang-base-project/internal/core/ports"
 )
@@ -73,35 +72,22 @@ func describe(err error) (Details, bool) {
 	if errors.As(err, &validationErrors) {
 		fieldErrors := make([]FieldError, 0, len(validationErrors))
 		for _, e := range validationErrors {
-			fieldErrors = append(fieldErrors, FieldError{
-				Pointer: pointer(e.Path),
-				Code:    e.Code,
-			})
+			fieldErr := FieldError{Pointer: pointer(e.Path), Code: e.Code}
+			if e.Parameter {
+				fieldErr = FieldError{Parameter: strings.Join(e.Path, "."), Code: "invalid"}
+			}
+			fieldErrors = append(fieldErrors, fieldErr)
 		}
 
 		return validationProblem(fieldErrors), false
 	}
 
-	var paramErrors params.Errors
-	if errors.As(err, &paramErrors) {
-		fieldErrors := make([]FieldError, 0, len(paramErrors))
-		for _, e := range paramErrors {
-			fieldErrors = append(fieldErrors, FieldError{
-				Parameter: e.Parameter,
-				Code:      e.Code,
-			})
-		}
-
-		return Details{
-			Type:   "/problems/invalid-parameters",
-			Title:  "The request parameters are not valid.",
-			Status: fiber.StatusBadRequest,
-			Errors: fieldErrors,
-		}, false
-	}
-
 	var bindErr *fiber.BindError
 	if errors.As(err, &bindErr) {
+		if bindErr.Source == fiber.BindSourceQuery {
+			return validationProblem([]FieldError{{Parameter: bindErr.Field, Code: "invalid"}}), false
+		}
+
 		var semanticErr *json.SemanticError
 		if errors.As(bindErr.Err, &semanticErr) {
 			code := "invalid"

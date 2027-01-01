@@ -18,12 +18,10 @@ import (
 	todomocks "github.com/kadirdeniz/golang-base-project/test/mocks/adapters/http/todo"
 )
 
-const mergePatchJSON = "application/merge-patch+json"
-
-func patchTodo(t *testing.T, service httptodo.Service, body, contentType string) fibertest.Reply {
+func patchTodo(t *testing.T, service httptodo.Service, body string) fibertest.Reply {
 	t.Helper()
 
-	return send(t, service, nethttp.MethodPatch, "/api/v1/todos/"+storedTodo().ID, body, contentType)
+	return send(t, service, nethttp.MethodPatch, "/api/v1/todos/"+storedTodo().ID, body, fiber.MIMEApplicationJSON)
 }
 
 func TestUpdate(t *testing.T) {
@@ -38,7 +36,7 @@ func TestUpdate(t *testing.T) {
 		service := todomocks.NewService(t)
 		service.EXPECT().Update(mock.Anything, updated.ID, coretodo.UpdateInput{Title: new("Buy oat milk")}).Return(updated, nil).Once()
 
-		resp := patchTodo(t, service, `{"title":"Buy oat milk"}`, mergePatchJSON)
+		resp := patchTodo(t, service, `{"title":"Buy oat milk"}`)
 
 		require.Equal(t, nethttp.StatusOK, resp.StatusCode)
 		require.Equal(t, fiber.MIMEApplicationJSONCharsetUTF8, resp.Header.Get(fiber.HeaderContentType))
@@ -54,7 +52,7 @@ func TestUpdate(t *testing.T) {
 		service := todomocks.NewService(t)
 		service.EXPECT().Update(mock.Anything, completed.ID, coretodo.UpdateInput{Completed: new(true)}).Return(completed, nil).Once()
 
-		resp := patchTodo(t, service, `{"completed":true}`, mergePatchJSON)
+		resp := patchTodo(t, service, `{"completed":true}`)
 
 		require.Equal(t, nethttp.StatusOK, resp.StatusCode)
 		require.JSONEq(t, `{"id":"`+completed.ID+`","title":"Buy milk","completed":true,"createdAt":"2026-12-27T10:00:00Z","updatedAt":"2026-12-28T09:30:00Z"}`, resp.Body)
@@ -67,51 +65,29 @@ func TestUpdate(t *testing.T) {
 		service := todomocks.NewService(t)
 		service.EXPECT().Update(mock.Anything, stored.ID, coretodo.UpdateInput{Completed: new(false)}).Return(stored, nil).Once()
 
-		resp := patchTodo(t, service, `{"completed":false}`, mergePatchJSON)
+		resp := patchTodo(t, service, `{"completed":false}`)
 
 		require.Equal(t, nethttp.StatusOK, resp.StatusCode)
 		require.JSONEq(t, `{"id":"`+stored.ID+`","title":"Buy milk","completed":false,"createdAt":"2026-12-27T10:00:00Z","updatedAt":"2026-12-27T10:00:00Z"}`, resp.Body)
 	})
 
-	t.Run("accepts application/json and application/merge-patch+json alike", func(t *testing.T) {
+	t.Run("treats an empty object or null as an empty patch", func(t *testing.T) {
 		t.Parallel()
 
-		tests := []struct {
-			name        string
-			contentType string
-		}{
-			{name: "JSON", contentType: fiber.MIMEApplicationJSON},
-			{name: "merge patch", contentType: mergePatchJSON},
-			{name: "merge patch in mixed case with a charset", contentType: "Application/Merge-Patch+JSON; charset=utf-8"},
-		}
-
-		for _, tt := range tests {
-			t.Run(tt.name, func(t *testing.T) {
+		for _, body := range []string{`{}`, `null`} {
+			t.Run(body, func(t *testing.T) {
 				t.Parallel()
 
 				stored := storedTodo()
 				service := todomocks.NewService(t)
-				service.EXPECT().Update(mock.Anything, stored.ID, coretodo.UpdateInput{Title: new("Buy milk"), Completed: new(false)}).Return(stored, nil).Once()
+				service.EXPECT().Update(mock.Anything, stored.ID, coretodo.UpdateInput{}).Return(stored, nil).Once()
 
-				resp := patchTodo(t, service, `{"title":"Buy milk","completed":false}`, tt.contentType)
+				resp := patchTodo(t, service, body)
 
 				require.Equal(t, nethttp.StatusOK, resp.StatusCode)
 				require.JSONEq(t, `{"id":"`+stored.ID+`","title":"Buy milk","completed":false,"createdAt":"2026-12-27T10:00:00Z","updatedAt":"2026-12-27T10:00:00Z"}`, resp.Body)
 			})
 		}
-	})
-
-	t.Run("accepts an empty object", func(t *testing.T) {
-		t.Parallel()
-
-		stored := storedTodo()
-		service := todomocks.NewService(t)
-		service.EXPECT().Update(mock.Anything, stored.ID, coretodo.UpdateInput{}).Return(stored, nil).Once()
-
-		resp := patchTodo(t, service, `{}`, mergePatchJSON)
-
-		require.Equal(t, nethttp.StatusOK, resp.StatusCode)
-		require.JSONEq(t, `{"id":"`+stored.ID+`","title":"Buy milk","completed":false,"createdAt":"2026-12-27T10:00:00Z","updatedAt":"2026-12-27T10:00:00Z"}`, resp.Body)
 	})
 
 	t.Run("treats null on a member as absent", func(t *testing.T) {
@@ -135,7 +111,7 @@ func TestUpdate(t *testing.T) {
 				service := todomocks.NewService(t)
 				service.EXPECT().Update(mock.Anything, stored.ID, tt.want).Return(stored, nil).Once()
 
-				resp := patchTodo(t, service, tt.body, mergePatchJSON)
+				resp := patchTodo(t, service, tt.body)
 
 				require.Equal(t, nethttp.StatusOK, resp.StatusCode)
 				require.JSONEq(t, `{"id":"`+stored.ID+`","title":"Buy milk","completed":false,"createdAt":"2026-12-27T10:00:00Z","updatedAt":"2026-12-27T10:00:00Z"}`, resp.Body)
@@ -163,7 +139,7 @@ func TestUpdate(t *testing.T) {
 			t.Run(tt.name, func(t *testing.T) {
 				t.Parallel()
 
-				resp := patchTodo(t, todomocks.NewService(t), tt.body, mergePatchJSON)
+				resp := patchTodo(t, todomocks.NewService(t), tt.body)
 
 				require.Equal(t, nethttp.StatusUnprocessableEntity, resp.StatusCode)
 				require.JSONEq(t, `{"type":"/problems/validation-error","title":"Your request is not valid.","status":422,"requestId":"test-request-id","errors":[{"pointer":"#/title","code":"`+tt.code+`"}]}`, resp.Body)
@@ -180,7 +156,7 @@ func TestUpdate(t *testing.T) {
 		service := todomocks.NewService(t)
 		service.EXPECT().Update(mock.Anything, updated.ID, coretodo.UpdateInput{Title: &title}).Return(updated, nil).Once()
 
-		resp := patchTodo(t, service, `{"title":"`+title+`"}`, mergePatchJSON)
+		resp := patchTodo(t, service, `{"title":"`+title+`"}`)
 
 		require.Equal(t, nethttp.StatusOK, resp.StatusCode)
 		require.JSONEq(t, `{"id":"`+updated.ID+`","title":"`+title+`","completed":false,"createdAt":"2026-12-27T10:00:00Z","updatedAt":"2026-12-27T10:00:00Z"}`, resp.Body)
@@ -193,7 +169,6 @@ func TestUpdate(t *testing.T) {
 			name string
 			body string
 		}{
-			{name: "null", body: `null`},
 			{name: "an array", body: `[]`},
 			{name: "a string", body: `"Buy milk"`},
 		}
@@ -202,7 +177,7 @@ func TestUpdate(t *testing.T) {
 			t.Run(tt.name, func(t *testing.T) {
 				t.Parallel()
 
-				resp := patchTodo(t, todomocks.NewService(t), tt.body, mergePatchJSON)
+				resp := patchTodo(t, todomocks.NewService(t), tt.body)
 
 				require.Equal(t, nethttp.StatusUnprocessableEntity, resp.StatusCode)
 				require.JSONEq(t, `{"type":"/problems/validation-error","title":"Your request is not valid.","status":422,"requestId":"test-request-id","errors":[{"pointer":"#","code":"invalid"}]}`, resp.Body)
@@ -213,7 +188,7 @@ func TestUpdate(t *testing.T) {
 	t.Run("rejects a completion that is not a boolean", func(t *testing.T) {
 		t.Parallel()
 
-		resp := patchTodo(t, todomocks.NewService(t), `{"completed":"true"}`, mergePatchJSON)
+		resp := patchTodo(t, todomocks.NewService(t), `{"completed":"true"}`)
 
 		require.Equal(t, nethttp.StatusUnprocessableEntity, resp.StatusCode)
 		require.JSONEq(t, `{"type":"/problems/validation-error","title":"Your request is not valid.","status":422,"requestId":"test-request-id","errors":[{"pointer":"#/completed","code":"invalid"}]}`, resp.Body)
@@ -234,7 +209,7 @@ func TestUpdate(t *testing.T) {
 			t.Run(tt.member, func(t *testing.T) {
 				t.Parallel()
 
-				resp := patchTodo(t, todomocks.NewService(t), tt.body, mergePatchJSON)
+				resp := patchTodo(t, todomocks.NewService(t), tt.body)
 
 				require.Equal(t, nethttp.StatusUnprocessableEntity, resp.StatusCode)
 				require.JSONEq(t, `{"type":"/problems/validation-error","title":"Your request is not valid.","status":422,"requestId":"test-request-id","errors":[{"pointer":"#/`+tt.member+`","code":"unknown"}]}`, resp.Body)
@@ -257,7 +232,7 @@ func TestUpdate(t *testing.T) {
 			t.Run(tt.name, func(t *testing.T) {
 				t.Parallel()
 
-				resp := patchTodo(t, todomocks.NewService(t), tt.body, mergePatchJSON)
+				resp := patchTodo(t, todomocks.NewService(t), tt.body)
 
 				require.Equal(t, nethttp.StatusBadRequest, resp.StatusCode)
 				require.JSONEq(t, `{"type":"/problems/malformed-body","title":"The request body is not valid JSON.","status":400,"requestId":"test-request-id"}`, resp.Body)
@@ -265,13 +240,13 @@ func TestUpdate(t *testing.T) {
 		}
 	})
 
-	t.Run("answers 400 for an id that is not a UUID before reading the body", func(t *testing.T) {
+	t.Run("answers 404 for an id that is not a UUID before reading the body", func(t *testing.T) {
 		t.Parallel()
 
-		resp := send(t, todomocks.NewService(t), nethttp.MethodPatch, "/api/v1/todos/not-a-uuid", `{"title":""}`, mergePatchJSON)
+		resp := send(t, todomocks.NewService(t), nethttp.MethodPatch, "/api/v1/todos/not-a-uuid", `{"title":""}`, fiber.MIMEApplicationJSON)
 
-		require.Equal(t, nethttp.StatusBadRequest, resp.StatusCode)
-		require.JSONEq(t, `{"type":"/problems/invalid-parameters","title":"The request parameters are not valid.","status":400,"requestId":"test-request-id","errors":[{"parameter":"todoId","code":"invalid"}]}`, resp.Body)
+		require.Equal(t, nethttp.StatusNotFound, resp.StatusCode)
+		require.JSONEq(t, `{"type":"/problems/not-found","title":"The resource was not found.","status":404,"requestId":"test-request-id"}`, resp.Body)
 	})
 
 	t.Run("answers 404 for a missing todo", func(t *testing.T) {
@@ -281,30 +256,20 @@ func TestUpdate(t *testing.T) {
 		service := todomocks.NewService(t)
 		service.EXPECT().Update(mock.Anything, id, coretodo.UpdateInput{Completed: new(true)}).Return(entities.Todo{}, ports.ErrNotFound).Once()
 
-		resp := patchTodo(t, service, `{"completed":true}`, mergePatchJSON)
+		resp := patchTodo(t, service, `{"completed":true}`)
 
 		require.Equal(t, nethttp.StatusNotFound, resp.StatusCode)
 		require.Equal(t, "application/problem+json", resp.Header.Get(fiber.HeaderContentType))
 		require.JSONEq(t, `{"type":"/problems/not-found","title":"The resource was not found.","status":404,"requestId":"test-request-id"}`, resp.Body)
 	})
 
-	t.Run("answers 415 with Accept-Patch for another media type", func(t *testing.T) {
+	t.Run("answers 415 for a merge patch body", func(t *testing.T) {
 		t.Parallel()
 
-		resp := patchTodo(t, todomocks.NewService(t), `title=Buy+milk`, fiber.MIMEApplicationForm)
+		resp := send(t, todomocks.NewService(t), nethttp.MethodPatch, "/api/v1/todos/"+storedTodo().ID, `{"completed":true}`, "application/merge-patch+json")
 
 		require.Equal(t, nethttp.StatusUnsupportedMediaType, resp.StatusCode)
-		require.Equal(t, "application/merge-patch+json, application/json", resp.Header.Get(fiber.HeaderAcceptPatch))
 		require.Equal(t, "application/problem+json", resp.Header.Get(fiber.HeaderContentType))
 		require.JSONEq(t, `{"type":"about:blank","title":"Unsupported Media Type","status":415,"requestId":"test-request-id"}`, resp.Body)
-	})
-
-	t.Run("rejects a query parameter it does not define", func(t *testing.T) {
-		t.Parallel()
-
-		resp := send(t, todomocks.NewService(t), nethttp.MethodPatch, "/api/v1/todos/"+storedTodo().ID+"?x=1", `{"completed":true}`, mergePatchJSON)
-
-		require.Equal(t, nethttp.StatusBadRequest, resp.StatusCode)
-		require.JSONEq(t, `{"type":"/problems/invalid-parameters","title":"The request parameters are not valid.","status":400,"requestId":"test-request-id","errors":[{"parameter":"x","code":"unknown"}]}`, resp.Body)
 	})
 }

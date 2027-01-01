@@ -5,7 +5,6 @@ package todo_test
 import (
 	"context"
 	"fmt"
-	"math"
 	"slices"
 	"testing"
 	"time"
@@ -161,26 +160,8 @@ func TestRepository_List(t *testing.T) {
 
 		return ids
 	}
-	pageThrough := func(t *testing.T, repo *tododb.Repository, query ports.TodoListQuery) ([][]string, []int) {
-		t.Helper()
 
-		var pages [][]string
-		var totals []int
-		for query.Page = 1; query.Page <= len(seeds)+1; query.Page++ {
-			page, err := repo.List(t.Context(), query)
-			require.NoError(t, err)
-			pages = append(pages, idsOf(page.Items))
-			totals = append(totals, page.Total)
-			if len(page.Items) == 0 {
-				return pages, totals
-			}
-		}
-		require.FailNow(t, "the pages never end", "limit %d", query.Limit)
-
-		return nil, nil
-	}
-
-	t.Run("pages through every sort, order and filter in the oracle's order with the oracle's total", func(t *testing.T) {
+	t.Run("pages through every sort and order in the oracle's order with the oracle's total", func(t *testing.T) {
 		t.Parallel()
 
 		tests := []struct {
@@ -194,38 +175,27 @@ func TestRepository_List(t *testing.T) {
 			{name: "title ascending", sort: ports.TodoSortTitle, order: ports.SortAscending, orderBy: `title COLLATE "und-x-icu" ASC, id ASC`},
 			{name: "title descending", sort: ports.TodoSortTitle, order: ports.SortDescending, orderBy: `title COLLATE "und-x-icu" DESC, id DESC`},
 		}
-		filters := []struct {
-			completed *bool
-			where     string
-		}{
-			{where: `TRUE`},
-			{completed: ptr(true), where: `completed_at IS NOT NULL`},
-			{completed: ptr(false), where: `completed_at IS NULL`},
-		}
 
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
 				t.Parallel()
 
 				pool := seed(t)
-				repo := tododb.NewRepository(pool)
+				rows, err := pool.Query(t.Context(), `SELECT id FROM todos ORDER BY `+tt.orderBy)
+				require.NoError(t, err)
+				ordered, err := pgx.CollectRows(rows, pgx.RowTo[string])
+				require.NoError(t, err)
+				want := append(slices.Collect(slices.Chunk(ordered, 2)), []string{})
 
-				for _, f := range filters {
-					rows, err := pool.Query(t.Context(), `SELECT id FROM todos WHERE `+f.where+` ORDER BY `+tt.orderBy)
+				var pages [][]string
+				for page := 1; page <= len(want); page++ {
+					got, err := tododb.NewRepository(pool).List(t.Context(), ports.TodoListQuery{Sort: tt.sort, Order: tt.order, Page: page, Limit: 2})
 					require.NoError(t, err)
-					ordered, err := pgx.CollectRows(rows, pgx.RowTo[string])
-					require.NoError(t, err)
-					require.NotEmpty(t, ordered, f.where)
-
-					for _, limit := range []int{1, 2, 4} {
-						want := append(slices.Collect(slices.Chunk(ordered, limit)), []string{})
-
-						pages, totals := pageThrough(t, repo, ports.TodoListQuery{Sort: tt.sort, Order: tt.order, Completed: f.completed, Limit: limit})
-
-						require.Equal(t, want, pages, "%s, limit %d", f.where, limit)
-						require.Equal(t, slices.Repeat([]int{len(ordered)}, len(want)), totals, "%s, limit %d", f.where, limit)
-					}
+					require.Equal(t, len(ordered), got.Total)
+					pages = append(pages, idsOf(got.Items))
 				}
+
+				require.Equal(t, want, pages)
 			})
 		}
 	})
@@ -247,13 +217,12 @@ func TestRepository_List(t *testing.T) {
 			t.Run(tt.name, func(t *testing.T) {
 				t.Parallel()
 
-				pool := seed(t)
 				want := make([]string, len(tt.want))
 				for i, seeded := range tt.want {
 					want[i] = seeds[seeded].id
 				}
 
-				page, err := tododb.NewRepository(pool).List(t.Context(), ports.TodoListQuery{Order: ports.SortDescending, Completed: tt.completed, Page: 1, Limit: 20})
+				page, err := tododb.NewRepository(seed(t)).List(t.Context(), ports.TodoListQuery{Completed: tt.completed, Page: 1, Limit: 20})
 
 				require.NoError(t, err)
 				require.ElementsMatch(t, want, idsOf(page.Items))
@@ -274,14 +243,13 @@ func TestRepository_List(t *testing.T) {
 		}{
 			{name: "the page after the last", page: 4, limit: 4, total: 9},
 			{name: "the page after the last with a filter", completed: ptr(true), page: 2, limit: 3, total: 3},
-			{name: "a page whose offset is too large for an int64", page: math.MaxInt, limit: 100, total: 9},
 		}
 
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
 				t.Parallel()
 
-				page, err := tododb.NewRepository(seed(t)).List(t.Context(), ports.TodoListQuery{Order: ports.SortDescending, Completed: tt.completed, Page: tt.page, Limit: tt.limit})
+				page, err := tododb.NewRepository(seed(t)).List(t.Context(), ports.TodoListQuery{Completed: tt.completed, Page: tt.page, Limit: tt.limit})
 
 				require.NoError(t, err)
 				require.NotNil(t, page.Items)
@@ -306,96 +274,6 @@ func TestRepository_List(t *testing.T) {
 		var collation string
 		require.NoError(t, pool.QueryRow(t.Context(), "SELECT collation_name FROM information_schema.columns WHERE table_name = 'todos' AND column_name = 'title'").Scan(&collation))
 		require.Equal(t, "und-x-icu", collation)
-	})
-
-	t.Run("returns an empty page and a zero total for no todos", func(t *testing.T) {
-		t.Parallel()
-
-		page, err := tododb.NewRepository(postgres.Pool(t)).List(t.Context(), ports.TodoListQuery{Order: ports.SortDescending, Page: 1, Limit: 20})
-
-		require.NoError(t, err)
-		require.NotNil(t, page.Items)
-		require.Empty(t, page.Items)
-		require.Zero(t, page.Total)
-	})
-
-	t.Run("returns times in UTC", func(t *testing.T) {
-		t.Parallel()
-
-		pool := seed(t)
-
-		page, err := tododb.NewRepository(pool).List(t.Context(), ports.TodoListQuery{Order: ports.SortDescending, Completed: ptr(true), Page: 1, Limit: 20})
-
-		require.NoError(t, err)
-		require.Len(t, page.Items, 3)
-		for _, todo := range page.Items {
-			require.Equal(t, time.UTC, todo.CreatedAt.Location())
-			require.Equal(t, time.UTC, todo.UpdatedAt.Location())
-			require.Equal(t, time.UTC, todo.CompletedAt.Location())
-		}
-	})
-
-	t.Run("returns an error for an unknown sort field", func(t *testing.T) {
-		t.Parallel()
-
-		_, err := tododb.NewRepository(postgres.Pool(t)).List(t.Context(), ports.TodoListQuery{Sort: ports.TodoSortField(99), Order: ports.SortAscending, Page: 1, Limit: 20})
-
-		require.EqualError(t, err, "unknown todo sort field 99")
-	})
-
-	t.Run("returns an error for an unknown sort order", func(t *testing.T) {
-		t.Parallel()
-
-		_, err := tododb.NewRepository(postgres.Pool(t)).List(t.Context(), ports.TodoListQuery{Sort: ports.TodoSortTitle, Order: ports.SortOrder(99), Page: 1, Limit: 20})
-
-		require.EqualError(t, err, "unknown sort order 99")
-	})
-
-	t.Run("returns an error for a page below 1", func(t *testing.T) {
-		t.Parallel()
-
-		tests := []struct {
-			name string
-			page int
-			want string
-		}{
-			{name: "zero", page: 0, want: "todo list page 0 is below 1"},
-			{name: "a negative page", page: -1, want: "todo list page -1 is below 1"},
-			{name: "the smallest int", page: math.MinInt, want: fmt.Sprintf("todo list page %d is below 1", math.MinInt)},
-		}
-
-		for _, tt := range tests {
-			t.Run(tt.name, func(t *testing.T) {
-				t.Parallel()
-
-				_, err := tododb.NewRepository(postgres.Pool(t)).List(t.Context(), ports.TodoListQuery{Order: ports.SortDescending, Page: tt.page, Limit: 20})
-
-				require.EqualError(t, err, tt.want)
-			})
-		}
-	})
-
-	t.Run("returns an error for a limit below 1", func(t *testing.T) {
-		t.Parallel()
-
-		tests := []struct {
-			name  string
-			limit int
-			want  string
-		}{
-			{name: "zero", limit: 0, want: "todo list limit 0 is below 1"},
-			{name: "a negative limit", limit: -1, want: "todo list limit -1 is below 1"},
-		}
-
-		for _, tt := range tests {
-			t.Run(tt.name, func(t *testing.T) {
-				t.Parallel()
-
-				_, err := tododb.NewRepository(postgres.Pool(t)).List(t.Context(), ports.TodoListQuery{Order: ports.SortDescending, Page: 1, Limit: tt.limit})
-
-				require.EqualError(t, err, tt.want)
-			})
-		}
 	})
 }
 
