@@ -1,6 +1,6 @@
 # 0009. Error contract and logging
 
-Status: accepted, 2026-12-27; `not-found` added, 2026-12-31; one validation-error type for body and query, `invalid-parameters` removed, a malformed id a 404, 2027-01-01 (0019).
+Status: accepted, 2026-12-27; query parameters in `validation-error` and `not-found`, also for a malformed id, added 2027-01-01 (0019).
 
 ## Decision
 
@@ -8,14 +8,14 @@ Status: accepted, 2026-12-27; `not-found` added, 2026-12-31; one validation-erro
 - Types:
   - `/problems/validation-error`, 422, for a body member or a query parameter that is not valid, with `errors`:
     - a body member is `{pointer: "#/<field>", code}`, where code is `required`, `invalid`, `too_long` or `unknown`; the pointer `#` is the whole body;
-    - a query parameter is `{parameter: "<name>", code: "invalid"}`, whether its value fails a rule or cannot be parsed. The validation package marks a field named by a `query` or `uri` tag as a parameter, and the mapper also turns a `*fiber.BindError` from the query into this item;
+    - a query parameter is `{parameter: "<name>", code: "invalid"}`, whether its value fails a rule or cannot be parsed;
   - `/problems/malformed-body`, 400, for a body that is not valid JSON;
   - `/problems/not-found`, 404, title `The resource was not found.`, for a resource that does not exist and for an id that is not a UUID: repositories and handlers return `ports.ErrNotFound`, and the mapper's `known` table maps it;
   - `/problems/request-timeout`, 503, when the request deadline passes (0011);
   - `/problems/internal-error`, 500, for unknown errors and panics, without details;
   - `about:blank` with the HTTP status text for every other Fiber error (404 for an unknown route, 405, 413, 415, ...);
   - a domain error a client may see gets its own `/problems/<kebab-case>` type in the mapper's `known` table.
-- An item of `errors` has `pointer` or `parameter`, never both; the other member is omitted.
+- An item of `errors` has at most one of `pointer` and `parameter`; an unused one is omitted.
 - Handlers return errors unchanged; the problem mapper (`internal/adapters/http/problem`) writes every answer.
 - Clients localise from `type` and each error's `code`; titles are for developers.
 - Errors are logged once:

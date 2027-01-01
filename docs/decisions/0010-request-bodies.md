@@ -1,6 +1,6 @@
 # 0010. Request bodies and responses
 
-Status: accepted, 2026-12-27; PATCH bodies and the get, update and delete answers, 2026-12-31; PATCH takes `application/json` only, without merge patch and `Accept-Patch`, 2027-01-01.
+Status: accepted, 2026-12-27; PATCH bodies and the get, update and delete answers added, 2027-01-01.
 
 ## Decision
 

@@ -1,6 +1,6 @@
 # 0012. Data conventions
 
-Status: accepted, 2026-12-27; keyset lists, collations on sorted text columns and computed columns in the UPDATE, 2026-12-31; page-based lists in place of keyset lists, then repositories on the pool without a Transactor and one constant list filter, 2027-01-01.
+Status: accepted, 2026-12-27; columns computed in the UPDATE, page-based lists, collations on sorted text columns, and repositories on the pool with the Transactor removed, 2027-01-01.
 
 ## Decision
 
