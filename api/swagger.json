@@ -70,6 +70,12 @@
                         "type": "integer"
                     }
                 },
+                "required": [
+                    "items",
+                    "limit",
+                    "page",
+                    "total"
+                ],
                 "type": "object"
             },
             "todo.Response": {
@@ -93,6 +99,13 @@
                         "type": "string"
                     }
                 },
+                "required": [
+                    "completed",
+                    "createdAt",
+                    "id",
+                    "title",
+                    "updatedAt"
+                ],
                 "type": "object"
             },
             "todo.UpdateRequest": {

@@ -77,6 +77,12 @@ const docTemplate = `{
                         "type": "integer"
                     }
                 },
+                "required": [
+                    "items",
+                    "limit",
+                    "page",
+                    "total"
+                ],
                 "type": "object"
             },
             "todo.Response": {
@@ -100,6 +106,13 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "required": [
+                    "completed",
+                    "createdAt",
+                    "id",
+                    "title",
+                    "updatedAt"
+                ],
                 "type": "object"
             },
             "todo.UpdateRequest": {

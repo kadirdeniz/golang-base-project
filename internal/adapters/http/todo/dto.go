@@ -27,18 +27,18 @@ type UpdateRequest struct {
 }
 
 type Response struct {
-	ID        string    `json:"id" format:"uuid"`
-	Title     string    `json:"title"`
-	Completed bool      `json:"completed"`
-	CreatedAt time.Time `json:"createdAt" format:"date-time"`
-	UpdatedAt time.Time `json:"updatedAt" format:"date-time"`
+	ID        string    `json:"id" binding:"required" format:"uuid"`
+	Title     string    `json:"title" binding:"required"`
+	Completed bool      `json:"completed" binding:"required"`
+	CreatedAt time.Time `json:"createdAt" binding:"required" format:"date-time"`
+	UpdatedAt time.Time `json:"updatedAt" binding:"required" format:"date-time"`
 }
 
 type ListResponse struct {
-	Items []Response `json:"items"`
-	Page  int        `json:"page"`
-	Limit int        `json:"limit"`
-	Total int        `json:"total"`
+	Items []Response `json:"items" binding:"required"`
+	Page  int        `json:"page" binding:"required"`
+	Limit int        `json:"limit" binding:"required"`
+	Total int        `json:"total" binding:"required"`
 }
 
 func (r *UpdateRequest) toInput() coretodo.UpdateInput {

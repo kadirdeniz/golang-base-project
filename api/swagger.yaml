@@ -46,6 +46,11 @@ components:
           type: integer
         total:
           type: integer
+      required:
+      - items
+      - limit
+      - page
+      - total
       type: object
     todo.Response:
       properties:
@@ -62,6 +67,12 @@ components:
         updatedAt:
           format: date-time
           type: string
+      required:
+      - completed
+      - createdAt
+      - id
+      - title
+      - updatedAt
       type: object
     todo.UpdateRequest:
       properties:
