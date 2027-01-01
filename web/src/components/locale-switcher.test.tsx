@@ -37,3 +37,20 @@ test("offers English and Turkish and switches to the chosen locale on the same p
 
   expect(replace).toHaveBeenCalledExactlyOnceWith("/todos", { locale: "tr" })
 })
+
+test("keeps the search params when it switches the locale", async () => {
+  const user = userEvent.setup()
+  window.history.pushState(null, "", "/en/todos?page=2&sort=title")
+  render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <LocaleSwitcher />
+    </NextIntlClientProvider>,
+  )
+
+  await user.click(screen.getByRole("button", { name: "Change language" }))
+  await user.click(await screen.findByRole("menuitemradio", { name: "Türkçe" }))
+
+  expect(replace).toHaveBeenCalledExactlyOnceWith("/todos?page=2&sort=title", {
+    locale: "tr",
+  })
+})

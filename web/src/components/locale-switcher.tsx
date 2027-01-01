@@ -22,7 +22,7 @@ export function LocaleSwitcher() {
 
   function switchLocale(value: string) {
     if (hasLocale(routing.locales, value)) {
-      router.replace(pathname, { locale: value })
+      router.replace(`${pathname}${window.location.search}`, { locale: value })
     }
   }
 
