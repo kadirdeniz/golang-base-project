@@ -35,10 +35,11 @@ migrate: ## Apply the migrations, starting the environment if needed
 migration: ## Create a migration, for example make migration name=create_todos
 	go tool goose -dir $(MIGRATIONS_DIR) create $(name) sql
 
-generate: $(MOCKERY) ## Generate the OpenAPI spec, the Wire code and the mocks
+generate: $(MOCKERY) ## Generate the OpenAPI spec, the Wire code, the mocks and the web's API types
 	go tool swag init --v3.1 -d internal/adapters/http -g server.go -o api
 	go tool wire gen ./cmd/...
 	$(MOCKERY)
+	pnpm --dir web generate
 
 build: ## Build the production image
 	docker build -f build/package/api/Dockerfile --build-arg VERSION=$(VERSION) -t $(IMAGE):$(VERSION) .
@@ -63,7 +64,7 @@ web-install: ## Install the web app's dependencies from the lockfile
 	pnpm --dir web install --frozen-lockfile
 
 web-dev: ## Run the web app with hot reload on this checkout's web port
-	scripts/env.sh run sh -c 'pnpm --dir web dev --port "$$WEB_PORT"'
+	scripts/env.sh run sh -c 'API_ORIGIN="http://localhost:$$API_PORT" pnpm --dir web dev --port "$$WEB_PORT"'
 
 web-lint: ## Lint, check the formatting and type-check the web app
 	pnpm --dir web lint
