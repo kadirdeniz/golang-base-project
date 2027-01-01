@@ -16,8 +16,10 @@ import type { components } from "@/types/api"
 
 export function TodoItem({
   todo,
+  onDeleted,
 }: {
   todo: components["schemas"]["todo.Response"]
+  onDeleted?: () => void
 }) {
   const t = useTranslations("todos.list")
   const format = useFormatter()
@@ -81,7 +83,7 @@ export function TodoItem({
             >
               <Pencil />
             </Button>
-            <DeleteTodo todo={todo} />
+            <DeleteTodo todo={todo} onDeleted={onDeleted} />
           </div>
         </>
       )}

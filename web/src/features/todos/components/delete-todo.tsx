@@ -21,8 +21,10 @@ import type { components } from "@/types/api"
 
 export function DeleteTodo({
   todo,
+  onDeleted,
 }: {
   todo: components["schemas"]["todo.Response"]
+  onDeleted?: () => void
 }) {
   const t = useTranslations("todos.delete")
   const deleteTodo = useDeleteTodo()
@@ -55,6 +57,7 @@ export function DeleteTodo({
             disabled={deleteTodo.isPending}
             onClick={() =>
               deleteTodo.mutate(todo.id, {
+                onSuccess: onDeleted,
                 onError: () => toast.error(t("failed")),
               })
             }

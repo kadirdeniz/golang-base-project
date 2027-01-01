@@ -36,6 +36,7 @@ test.each([
       requestId: "request-1",
     }),
   ],
+  ["an answer without a body", new ApiError(502)],
   ["an error that is not an API answer", new TypeError("Failed to fetch")],
   ["a query parameter", validationError([{ parameter: "page" }])],
   ["the whole body", validationError([{ pointer: "#" }])],

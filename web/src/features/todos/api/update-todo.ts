@@ -16,7 +16,7 @@ export function useUpdateTodo() {
         params: { path: { todoId: id } },
         body,
       })
-      if (error) {
+      if (error || !response.ok) {
         throw new ApiError(response.status, error)
       }
 

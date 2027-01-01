@@ -18,7 +18,7 @@ export function useCreateTodo() {
   return useMutation({
     mutationFn: async (body: CreateTodoInput) => {
       const { data, error, response } = await api.POST("/todos", { body })
-      if (error) {
+      if (error || !response.ok) {
         throw new ApiError(response.status, error)
       }
 

@@ -10,7 +10,7 @@ export function useDeleteTodo() {
       const { error, response } = await api.DELETE("/todos/{todoId}", {
         params: { path: { todoId: id } },
       })
-      if (error) {
+      if (error || !response.ok) {
         throw new ApiError(response.status, error)
       }
     },

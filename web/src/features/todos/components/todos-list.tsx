@@ -66,6 +66,11 @@ export function TodosList() {
 
   const { items, total, limit } = todos.data
   const pageCount = Math.ceil(total / limit)
+  const showPreviousPage = () => {
+    const params = new URLSearchParams(searchParams)
+    params.set("page", String(query.page - 1))
+    window.history.replaceState(null, "", `?${params}`)
+  }
   const filter =
     query.completed === undefined
       ? "all"
@@ -109,7 +114,15 @@ export function TodosList() {
         )}
       >
         {items.map((todo) => (
-          <TodoItem key={todo.id} todo={todo} />
+          <TodoItem
+            key={todo.id}
+            todo={todo}
+            onDeleted={
+              items.length === 1 && query.page > 1
+                ? showPreviousPage
+                : undefined
+            }
+          />
         ))}
       </ul>
       <div className="flex flex-col-reverse items-center gap-3 sm:flex-row sm:justify-between">

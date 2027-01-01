@@ -8,9 +8,9 @@ type Problem = components["schemas"]["problem.Details"]
 export class ApiError extends Error {
   constructor(
     readonly status: number,
-    readonly problem: Problem,
+    readonly problem?: Problem,
   ) {
-    super(problem.title)
+    super(problem?.title)
   }
 }
 
@@ -22,7 +22,7 @@ export function setFieldErrors<T extends FieldValues>(
 ) {
   if (
     !(error instanceof ApiError) ||
-    error.problem.type !== "/problems/validation-error"
+    error.problem?.type !== "/problems/validation-error"
   ) {
     return false
   }

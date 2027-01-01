@@ -43,6 +43,9 @@ export function TodosPagination({
     return {
       href: `?${params}`,
       onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey) {
+          return
+        }
         event.preventDefault()
         window.history.pushState(null, "", event.currentTarget.href)
         window.scrollTo({ top: 0 })

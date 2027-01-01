@@ -14,7 +14,7 @@ export function getTodosQueryOptions(query: TodosQuery) {
       const { data, error, response } = await api.GET("/todos", {
         params: { query },
       })
-      if (error) {
+      if (error || !response.ok) {
         throw new ApiError(response.status, error)
       }
 
