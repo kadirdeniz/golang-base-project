@@ -41,6 +41,17 @@ var completionFilters = map[string]bool{
 	"false": false,
 }
 
+type todoPath struct {
+	ID string `uri:"todoId" validate:"uuid"`
+}
+
+type listQuery struct {
+	Limit     string `query:"limit" validate:"omitempty,number,startsnotwith=0"`
+	Sort      string `query:"sort" validate:"omitempty,oneof=createdAt -createdAt title -title"`
+	Completed string `query:"completed" validate:"omitempty,oneof=true false"`
+	Cursor    string `query:"cursor"`
+}
+
 type CreateRequest struct {
 	Title string `json:"title" validate:"required,notblank,nocontrol,max=200"`
 }
@@ -133,44 +144,34 @@ func toResponse(t entities.Todo) Response {
 	}
 }
 
-func readListRequest(values *params.Values) listRequest {
-	req := listRequest{sort: defaultListSort, limit: defaultListLimit}
-
-	if value, ok := values.Get("limit"); ok {
-		limit, err := strconv.Atoi(value)
-		switch {
-		case errors.Is(err, strconv.ErrRange) && limit > 0:
-			req.limit = maxListLimit
-		case err != nil || limit < 1:
-			values.Invalid("limit")
-		default:
-			req.limit = min(limit, maxListLimit)
-		}
+func (q listQuery) decodeCursor() (*cursor, bool) {
+	if q.Cursor == "" {
+		return nil, true
 	}
 
-	if value, ok := values.Get("sort"); ok {
-		if _, known := listSorts[value]; known {
-			req.sort = value
-		} else {
-			values.Invalid("sort")
-		}
+	var c cursor
+	if err := params.DecodeCursor(q.Cursor, &c); err != nil || !c.valid() {
+		return nil, false
 	}
 
-	if value, ok := values.Get("completed"); ok {
-		if completed, known := completionFilters[value]; known {
-			req.completed = &completed
-		} else {
-			values.Invalid("completed")
-		}
-	}
+	return &c, true
+}
 
-	if value, ok := values.Get("cursor"); ok {
-		var c cursor
-		if err := params.DecodeCursor(value, &c); err == nil && c.valid() {
-			req.cursor = &c
-		} else {
-			values.Invalid("cursor")
+func (q listQuery) toRequest(position *cursor) listRequest {
+	req := listRequest{sort: defaultListSort, limit: defaultListLimit, cursor: position}
+	if q.Sort != "" {
+		req.sort = q.Sort
+	}
+	if q.Completed != "" {
+		completed := completionFilters[q.Completed]
+		req.completed = &completed
+	}
+	if q.Limit != "" {
+		limit, err := strconv.Atoi(q.Limit)
+		if errors.Is(err, strconv.ErrRange) {
+			limit = maxListLimit
 		}
+		req.limit = min(limit, maxListLimit)
 	}
 
 	return req

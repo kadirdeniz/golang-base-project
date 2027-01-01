@@ -18,6 +18,8 @@ var codes = map[string]string{
 
 var pathReplacer = strings.NewReplacer("[", ".", "]", "")
 
+var nameTags = []string{"json", "query", "uri"}
+
 type FieldError struct {
 	Path []string
 	Code string
@@ -40,7 +42,7 @@ type Validator struct {
 
 func New() *Validator {
 	validate := validator.New(validator.WithRequiredStructEnabled())
-	validate.RegisterTagNameFunc(jsonName)
+	validate.RegisterTagNameFunc(fieldName)
 	if err := validate.RegisterValidation("notblank", validators.NotBlank); err != nil {
 		panic(err)
 	}
@@ -74,13 +76,15 @@ func noControl(fl validator.FieldLevel) bool {
 	return !strings.ContainsFunc(fl.Field().String(), unicode.IsControl)
 }
 
-func jsonName(field reflect.StructField) string {
-	name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
-	if name == "-" {
-		return ""
+func fieldName(field reflect.StructField) string {
+	for _, tag := range nameTags {
+		name, _, _ := strings.Cut(field.Tag.Get(tag), ",")
+		if name != "" && name != "-" {
+			return name
+		}
 	}
 
-	return name
+	return ""
 }
 
 func code(tag string) string {

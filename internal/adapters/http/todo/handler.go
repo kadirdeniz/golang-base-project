@@ -42,7 +42,7 @@ func NewHandler(service Service) *Handler {
 // @Failure  503  {object} problem.Details
 // @Router   /todos [post]
 func (h *Handler) Create(c fiber.Ctx) error {
-	if err := params.Read(c).Err(); err != nil {
+	if err := params.Bind(c, nil, nil).Err(); err != nil {
 		return err
 	}
 
@@ -75,12 +75,17 @@ func (h *Handler) Create(c fiber.Ctx) error {
 // @Failure      503       {object} problem.Details
 // @Router       /todos [get]
 func (h *Handler) List(c fiber.Ctx) error {
-	values := params.Read(c, "limit", "cursor", "sort", "completed")
-	req := readListRequest(values)
-	if err := values.Err(); err != nil {
+	var q listQuery
+	errs := params.Bind(c, nil, &q)
+	position, ok := q.decodeCursor()
+	if !ok {
+		errs = errs.Add("cursor", "invalid")
+	}
+	if err := errs.Err(); err != nil {
 		return err
 	}
 
+	req := q.toRequest(position)
 	query, err := req.toQuery()
 	if err != nil {
 		return err
@@ -110,13 +115,12 @@ func (h *Handler) List(c fiber.Ctx) error {
 // @Failure  503    {object} problem.Details
 // @Router   /todos/{todoId} [get]
 func (h *Handler) Get(c fiber.Ctx) error {
-	values := params.Read(c)
-	id := values.PathUUID("todoId")
-	if err := values.Err(); err != nil {
+	var path todoPath
+	if err := params.Bind(c, &path, nil).Err(); err != nil {
 		return err
 	}
 
-	t, err := h.service.Get(c.Context(), id)
+	t, err := h.service.Get(c.Context(), path.ID)
 	if err != nil {
 		return err
 	}
@@ -141,9 +145,8 @@ func (h *Handler) Get(c fiber.Ctx) error {
 // @Failure      503    {object} problem.Details
 // @Router       /todos/{todoId} [patch]
 func (h *Handler) Update(c fiber.Ctx) error {
-	values := params.Read(c)
-	id := values.PathUUID("todoId")
-	if err := values.Err(); err != nil {
+	var path todoPath
+	if err := params.Bind(c, &path, nil).Err(); err != nil {
 		return err
 	}
 
@@ -157,7 +160,7 @@ func (h *Handler) Update(c fiber.Ctx) error {
 		return err
 	}
 
-	t, err := h.service.Update(c.Context(), id, input)
+	t, err := h.service.Update(c.Context(), path.ID, input)
 	if err != nil {
 		return err
 	}
@@ -175,13 +178,12 @@ func (h *Handler) Update(c fiber.Ctx) error {
 // @Failure  503    {object} problem.Details
 // @Router   /todos/{todoId} [delete]
 func (h *Handler) Delete(c fiber.Ctx) error {
-	values := params.Read(c)
-	id := values.PathUUID("todoId")
-	if err := values.Err(); err != nil {
+	var path todoPath
+	if err := params.Bind(c, &path, nil).Err(); err != nil {
 		return err
 	}
 
-	if err := h.service.Delete(c.Context(), id); err != nil {
+	if err := h.service.Delete(c.Context(), path.ID); err != nil {
 		return err
 	}
 
