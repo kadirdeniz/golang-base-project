@@ -19,9 +19,10 @@ func TestService_List(t *testing.T) {
 	completed := true
 	createdAt := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
 	query := ports.TodoListQuery{
-		Sort:      ports.TodoSortTitleAsc,
+		Sort:      ports.TodoSortTitle,
+		Order:     ports.SortDescending,
 		Completed: &completed,
-		After:     &ports.TodoPosition{ID: "after-id", CreatedAt: createdAt, Title: "Apple"},
+		Page:      3,
 		Limit:     20,
 	}
 
@@ -30,7 +31,7 @@ func TestService_List(t *testing.T) {
 
 		page := ports.TodoPage{
 			Items: []entities.Todo{{ID: "todo-id", Title: "Buy milk", CreatedAt: createdAt, UpdatedAt: createdAt}},
-			Next:  &ports.TodoPosition{ID: "todo-id", CreatedAt: createdAt, Title: "Buy milk"},
+			Total: 41,
 		}
 		todos := portsmocks.NewTodoRepository(t)
 		todos.EXPECT().List(t.Context(), query).Return(page, nil).Once()

@@ -60,9 +60,14 @@
                         "type": "array",
                         "uniqueItems": false
                     },
-                    "nextCursor": {
-                        "nullable": true,
-                        "type": "string"
+                    "limit": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "total": {
+                        "type": "integer"
                     }
                 },
                 "type": "object"
@@ -115,8 +120,18 @@
     "paths": {
         "/todos": {
             "get": {
-                "description": "A page of todos. To fetch the next page, send nextCursor as cursor with the same sort and completed.",
+                "description": "A page of todos and the number of todos that match the filter. A page past the last one answers an empty items array.",
                 "parameters": [
+                    {
+                        "description": "The page number",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "default": 1,
+                            "minimum": 1,
+                            "type": "integer"
+                        }
+                    },
                     {
                         "description": "The page size; a larger value is lowered to 100",
                         "in": "query",
@@ -129,24 +144,26 @@
                         }
                     },
                     {
-                        "description": "The nextCursor of the previous page",
+                        "description": "The member to sort by",
                         "in": "query",
-                        "name": "cursor",
+                        "name": "sort",
                         "schema": {
+                            "default": "createdAt",
+                            "enum": [
+                                "createdAt",
+                                "title"
+                            ],
                             "type": "string"
                         }
                     },
                     {
-                        "description": "The order; a leading - means descending",
+                        "description": "The sort direction; absent means desc for createdAt and asc for title",
                         "in": "query",
-                        "name": "sort",
+                        "name": "order",
                         "schema": {
-                            "default": "-createdAt",
                             "enum": [
-                                "createdAt",
-                                "-createdAt",
-                                "title",
-                                "-title"
+                                "asc",
+                                "desc"
                             ],
                             "type": "string"
                         }

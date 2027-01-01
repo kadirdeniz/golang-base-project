@@ -1,11 +1,10 @@
 package todo_test
 
 import (
-	"encoding/base64"
-	"encoding/json/v2"
 	"errors"
+	"math"
 	nethttp "net/http"
-	"strings"
+	"strconv"
 	"testing"
 	"time"
 
@@ -36,59 +35,144 @@ func requireParameterErrors(t *testing.T, resp fibertest.Reply, errs string) {
 	require.JSONEq(t, `{"type":"/problems/invalid-parameters","title":"The request parameters are not valid.","status":400,"requestId":"test-request-id","errors":`+errs+`}`, resp.Body)
 }
 
-func requireInvalidCursor(t *testing.T, resp fibertest.Reply) {
-	t.Helper()
-
-	require.Equal(t, nethttp.StatusBadRequest, resp.StatusCode)
-	require.Equal(t, "application/problem+json", resp.Header.Get(fiber.HeaderContentType))
-	require.JSONEq(t, `{"type":"/problems/invalid-cursor","title":"The cursor is not valid for this request.","status":400,"requestId":"test-request-id"}`, resp.Body)
-}
-
-func nextCursor(t *testing.T, resp fibertest.Reply) string {
+func requireEmptyPage(t *testing.T, resp fibertest.Reply, page, limit int) {
 	t.Helper()
 
 	require.Equal(t, nethttp.StatusOK, resp.StatusCode)
-
-	var body struct {
-		NextCursor *string `json:"nextCursor"`
-	}
-	require.NoError(t, json.Unmarshal([]byte(resp.Body), &body))
-	require.NotNil(t, body.NextCursor)
-
-	return *body.NextCursor
-}
-
-func issueCursor(t *testing.T, query string, received ports.TodoListQuery) string {
-	t.Helper()
-
-	stored := storedTodo()
-	next := &ports.TodoPosition{ID: stored.ID, CreatedAt: stored.CreatedAt}
-	if received.Sort == ports.TodoSortTitleAsc || received.Sort == ports.TodoSortTitleDesc {
-		next = &ports.TodoPosition{ID: stored.ID, Title: stored.Title}
-	}
-	service := todomocks.NewService(t)
-	service.EXPECT().List(mock.Anything, received).Return(ports.TodoPage{Items: []entities.Todo{stored}, Next: next}, nil).Once()
-
-	return nextCursor(t, listTodos(t, service, query))
+	require.JSONEq(t, `{"items":[],"page":`+strconv.Itoa(page)+`,"limit":`+strconv.Itoa(limit)+`,"total":0}`, resp.Body)
 }
 
 func TestList(t *testing.T) {
 	t.Parallel()
 
-	t.Run("uses limit 20 and -createdAt by default", func(t *testing.T) {
+	t.Run("uses page 1, limit 20 and the newest first by default", func(t *testing.T) {
 		t.Parallel()
 
 		service := todomocks.NewService(t)
-		service.EXPECT().List(mock.Anything, ports.TodoListQuery{Sort: ports.TodoSortCreatedAtDesc, Limit: 20}).Return(ports.TodoPage{Items: []entities.Todo{storedTodo()}}, nil).Once()
+		service.EXPECT().List(mock.Anything, ports.TodoListQuery{Sort: ports.TodoSortCreatedAt, Order: ports.SortDescending, Page: 1, Limit: 20}).Return(ports.TodoPage{Items: []entities.Todo{storedTodo()}, Total: 1}, nil).Once()
 
 		resp := listTodos(t, service, "")
 
 		require.Equal(t, nethttp.StatusOK, resp.StatusCode)
 		require.Equal(t, fiber.MIMEApplicationJSONCharsetUTF8, resp.Header.Get(fiber.HeaderContentType))
-		require.JSONEq(t, `{"items":[`+storedTodoJSON+`],"nextCursor":null}`, resp.Body)
+		require.JSONEq(t, `{"items":[`+storedTodoJSON+`],"page":1,"limit":20,"total":1}`, resp.Body)
 	})
 
-	t.Run("accepts and lowers limits", func(t *testing.T) {
+	t.Run("orders each sort in its default direction without an order", func(t *testing.T) {
+		t.Parallel()
+
+		tests := []struct {
+			sort  string
+			field ports.TodoSortField
+			order ports.SortOrder
+		}{
+			{sort: "createdAt", field: ports.TodoSortCreatedAt, order: ports.SortDescending},
+			{sort: "title", field: ports.TodoSortTitle, order: ports.SortAscending},
+		}
+
+		for _, tt := range tests {
+			t.Run(tt.sort, func(t *testing.T) {
+				t.Parallel()
+
+				service := todomocks.NewService(t)
+				service.EXPECT().List(mock.Anything, ports.TodoListQuery{Sort: tt.field, Order: tt.order, Page: 1, Limit: 20}).Return(ports.TodoPage{Items: []entities.Todo{}}, nil).Once()
+
+				requireEmptyPage(t, listTodos(t, service, "?sort="+tt.sort), 1, 20)
+			})
+		}
+	})
+
+	t.Run("uses the order sent", func(t *testing.T) {
+		t.Parallel()
+
+		tests := []struct {
+			name  string
+			query string
+			field ports.TodoSortField
+			order ports.SortOrder
+		}{
+			{name: "createdAt ascending", query: "?sort=createdAt&order=asc", field: ports.TodoSortCreatedAt, order: ports.SortAscending},
+			{name: "createdAt descending", query: "?sort=createdAt&order=desc", field: ports.TodoSortCreatedAt, order: ports.SortDescending},
+			{name: "title ascending", query: "?sort=title&order=asc", field: ports.TodoSortTitle, order: ports.SortAscending},
+			{name: "title descending", query: "?sort=title&order=desc", field: ports.TodoSortTitle, order: ports.SortDescending},
+			{name: "ascending without a sort", query: "?order=asc", field: ports.TodoSortCreatedAt, order: ports.SortAscending},
+			{name: "descending without a sort", query: "?order=desc", field: ports.TodoSortCreatedAt, order: ports.SortDescending},
+		}
+
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				t.Parallel()
+
+				service := todomocks.NewService(t)
+				service.EXPECT().List(mock.Anything, ports.TodoListQuery{Sort: tt.field, Order: tt.order, Page: 1, Limit: 20}).Return(ports.TodoPage{Items: []entities.Todo{}}, nil).Once()
+
+				requireEmptyPage(t, listTodos(t, service, tt.query), 1, 20)
+			})
+		}
+	})
+
+	t.Run("passes every parameter on", func(t *testing.T) {
+		t.Parallel()
+
+		service := todomocks.NewService(t)
+		service.EXPECT().List(mock.Anything, ports.TodoListQuery{Sort: ports.TodoSortTitle, Order: ports.SortDescending, Completed: new(false), Page: 3, Limit: 5}).Return(ports.TodoPage{Items: []entities.Todo{}}, nil).Once()
+
+		requireEmptyPage(t, listTodos(t, service, "?page=3&limit=5&sort=title&order=desc&completed=false"), 3, 5)
+	})
+
+	t.Run("accepts pages", func(t *testing.T) {
+		t.Parallel()
+
+		tests := []struct {
+			page string
+			want int
+		}{
+			{page: "1", want: 1},
+			{page: "2", want: 2},
+			{page: "9223372036854775807", want: math.MaxInt},
+		}
+
+		for _, tt := range tests {
+			t.Run(tt.page, func(t *testing.T) {
+				t.Parallel()
+
+				service := todomocks.NewService(t)
+				service.EXPECT().List(mock.Anything, ports.TodoListQuery{Sort: ports.TodoSortCreatedAt, Order: ports.SortDescending, Page: tt.want, Limit: 20}).Return(ports.TodoPage{Items: []entities.Todo{}}, nil).Once()
+
+				requireEmptyPage(t, listTodos(t, service, "?page="+tt.page), tt.want, 20)
+			})
+		}
+	})
+
+	t.Run("rejects invalid pages", func(t *testing.T) {
+		t.Parallel()
+
+		tests := []struct {
+			name string
+			page string
+		}{
+			{name: "zero", page: "0"},
+			{name: "negative", page: "-1"},
+			{name: "not a number", page: "abc"},
+			{name: "not an integer", page: "1.5"},
+			{name: "with a leading zero", page: "05"},
+			{name: "with a plus sign", page: "%2B1"},
+			{name: "one too large for an int", page: "9223372036854775808"},
+			{name: "far too large for an int", page: "99999999999999999999"},
+		}
+
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				t.Parallel()
+
+				resp := listTodos(t, todomocks.NewService(t), "?page="+tt.page)
+
+				requireParameterErrors(t, resp, `[{"parameter":"page","code":"invalid"}]`)
+			})
+		}
+	})
+
+	t.Run("accepts and lowers limits and answers the limit applied", func(t *testing.T) {
 		t.Parallel()
 
 		tests := []struct {
@@ -106,12 +190,9 @@ func TestList(t *testing.T) {
 				t.Parallel()
 
 				service := todomocks.NewService(t)
-				service.EXPECT().List(mock.Anything, ports.TodoListQuery{Sort: ports.TodoSortCreatedAtDesc, Limit: tt.want}).Return(ports.TodoPage{Items: []entities.Todo{}}, nil).Once()
+				service.EXPECT().List(mock.Anything, ports.TodoListQuery{Sort: ports.TodoSortCreatedAt, Order: ports.SortDescending, Page: 1, Limit: tt.want}).Return(ports.TodoPage{Items: []entities.Todo{}}, nil).Once()
 
-				resp := listTodos(t, service, "?limit="+tt.limit)
-
-				require.Equal(t, nethttp.StatusOK, resp.StatusCode)
-				require.JSONEq(t, `{"items":[],"nextCursor":null}`, resp.Body)
+				requireEmptyPage(t, listTodos(t, service, "?limit="+tt.limit), 1, tt.want)
 			})
 		}
 	})
@@ -129,7 +210,6 @@ func TestList(t *testing.T) {
 			{name: "not an integer", limit: "1.5"},
 			{name: "with a leading zero", limit: "05"},
 			{name: "with a plus sign", limit: "%2B1"},
-			{name: "empty", limit: ""},
 		}
 
 		for _, tt := range tests {
@@ -143,44 +223,30 @@ func TestList(t *testing.T) {
 		}
 	})
 
-	t.Run("maps every sort", func(t *testing.T) {
-		t.Parallel()
-
-		tests := []struct {
-			sort string
-			want ports.TodoSort
-		}{
-			{sort: "createdAt", want: ports.TodoSortCreatedAtAsc},
-			{sort: "-createdAt", want: ports.TodoSortCreatedAtDesc},
-			{sort: "title", want: ports.TodoSortTitleAsc},
-			{sort: "-title", want: ports.TodoSortTitleDesc},
-		}
-
-		for _, tt := range tests {
-			t.Run(tt.sort, func(t *testing.T) {
-				t.Parallel()
-
-				service := todomocks.NewService(t)
-				service.EXPECT().List(mock.Anything, ports.TodoListQuery{Sort: tt.want, Limit: 20}).Return(ports.TodoPage{Items: []entities.Todo{}}, nil).Once()
-
-				resp := listTodos(t, service, "?sort="+tt.sort)
-
-				require.Equal(t, nethttp.StatusOK, resp.StatusCode)
-				require.JSONEq(t, `{"items":[],"nextCursor":null}`, resp.Body)
-			})
-		}
-	})
-
 	t.Run("rejects an unknown sort", func(t *testing.T) {
 		t.Parallel()
 
-		for _, sort := range []string{"updatedAt", "Title", "--title"} {
+		for _, sort := range []string{"updatedAt", "Title", "-createdAt", "-title", "title,createdAt"} {
 			t.Run(sort, func(t *testing.T) {
 				t.Parallel()
 
 				resp := listTodos(t, todomocks.NewService(t), "?sort="+sort)
 
 				requireParameterErrors(t, resp, `[{"parameter":"sort","code":"invalid"}]`)
+			})
+		}
+	})
+
+	t.Run("rejects an unknown order", func(t *testing.T) {
+		t.Parallel()
+
+		for _, order := range []string{"up", "ASC", "Desc", "descending", "-"} {
+			t.Run(order, func(t *testing.T) {
+				t.Parallel()
+
+				resp := listTodos(t, todomocks.NewService(t), "?order="+order)
+
+				requireParameterErrors(t, resp, `[{"parameter":"order","code":"invalid"}]`)
 			})
 		}
 	})
@@ -203,12 +269,9 @@ func TestList(t *testing.T) {
 				t.Parallel()
 
 				service := todomocks.NewService(t)
-				service.EXPECT().List(mock.Anything, ports.TodoListQuery{Sort: ports.TodoSortCreatedAtDesc, Completed: tt.want, Limit: 20}).Return(ports.TodoPage{Items: []entities.Todo{}}, nil).Once()
+				service.EXPECT().List(mock.Anything, ports.TodoListQuery{Sort: ports.TodoSortCreatedAt, Order: ports.SortDescending, Completed: tt.want, Page: 1, Limit: 20}).Return(ports.TodoPage{Items: []entities.Todo{}}, nil).Once()
 
-				resp := listTodos(t, service, tt.query)
-
-				require.Equal(t, nethttp.StatusOK, resp.StatusCode)
-				require.JSONEq(t, `{"items":[],"nextCursor":null}`, resp.Body)
+				requireEmptyPage(t, listTodos(t, service, tt.query), 1, 20)
 			})
 		}
 	})
@@ -216,23 +279,44 @@ func TestList(t *testing.T) {
 	t.Run("rejects completed values other than true and false", func(t *testing.T) {
 		t.Parallel()
 
+		for _, completed := range []string{"1", "yes", "TRUE"} {
+			t.Run(completed, func(t *testing.T) {
+				t.Parallel()
+
+				resp := listTodos(t, todomocks.NewService(t), "?completed="+completed)
+
+				requireParameterErrors(t, resp, `[{"parameter":"completed","code":"invalid"}]`)
+			})
+		}
+	})
+
+	t.Run("rejects an empty or a repeated parameter", func(t *testing.T) {
+		t.Parallel()
+
 		tests := []struct {
 			name      string
-			completed string
+			query     string
+			parameter string
 		}{
-			{name: "1", completed: "1"},
-			{name: "yes", completed: "yes"},
-			{name: "TRUE", completed: "TRUE"},
-			{name: "empty", completed: ""},
+			{name: "an empty page", query: "?page=", parameter: "page"},
+			{name: "a repeated page", query: "?page=1&page=2", parameter: "page"},
+			{name: "an empty limit", query: "?limit=", parameter: "limit"},
+			{name: "a repeated limit", query: "?limit=10&limit=10", parameter: "limit"},
+			{name: "an empty sort", query: "?sort", parameter: "sort"},
+			{name: "a repeated sort", query: "?sort=title&sort=createdAt", parameter: "sort"},
+			{name: "an empty order", query: "?order=", parameter: "order"},
+			{name: "a repeated order", query: "?order=asc&order=desc", parameter: "order"},
+			{name: "an empty completed", query: "?completed=", parameter: "completed"},
+			{name: "a repeated completed", query: "?completed=true&completed=false", parameter: "completed"},
 		}
 
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
 				t.Parallel()
 
-				resp := listTodos(t, todomocks.NewService(t), "?completed="+tt.completed)
+				resp := listTodos(t, todomocks.NewService(t), tt.query)
 
-				requireParameterErrors(t, resp, `[{"parameter":"completed","code":"invalid"}]`)
+				requireParameterErrors(t, resp, `[{"parameter":"`+tt.parameter+`","code":"invalid"}]`)
 			})
 		}
 	})
@@ -240,17 +324,15 @@ func TestList(t *testing.T) {
 	t.Run("rejects unknown parameters", func(t *testing.T) {
 		t.Parallel()
 
-		resp := listTodos(t, todomocks.NewService(t), "?complted=true")
+		for _, parameter := range []string{"complted", "cursor", "offset"} {
+			t.Run(parameter, func(t *testing.T) {
+				t.Parallel()
 
-		requireParameterErrors(t, resp, `[{"parameter":"complted","code":"unknown"}]`)
-	})
+				resp := listTodos(t, todomocks.NewService(t), "?"+parameter+"=1")
 
-	t.Run("rejects a repeated parameter", func(t *testing.T) {
-		t.Parallel()
-
-		resp := listTodos(t, todomocks.NewService(t), "?sort=title&sort=-title")
-
-		requireParameterErrors(t, resp, `[{"parameter":"sort","code":"invalid"}]`)
+				requireParameterErrors(t, resp, `[{"parameter":"`+parameter+`","code":"unknown"}]`)
+			})
+		}
 	})
 
 	t.Run("reports every parameter error sorted", func(t *testing.T) {
@@ -268,8 +350,13 @@ func TestList(t *testing.T) {
 			},
 			{
 				name:  "every parameter invalid",
-				query: "?zeta=1&sort=up&limit=0&cursor=not-a-cursor&completed=1",
-				errs:  `[{"parameter":"completed","code":"invalid"},{"parameter":"cursor","code":"invalid"},{"parameter":"limit","code":"invalid"},{"parameter":"sort","code":"invalid"},{"parameter":"zeta","code":"unknown"}]`,
+				query: "?zeta=1&sort=up&order=up&page=0&limit=0&completed=1",
+				errs:  `[{"parameter":"completed","code":"invalid"},{"parameter":"limit","code":"invalid"},{"parameter":"order","code":"invalid"},{"parameter":"page","code":"invalid"},{"parameter":"sort","code":"invalid"},{"parameter":"zeta","code":"unknown"}]`,
+			},
+			{
+				name:  "a page too large for an int and an invalid order",
+				query: "?page=99999999999999999999&order=up",
+				errs:  `[{"parameter":"order","code":"invalid"},{"parameter":"page","code":"invalid"}]`,
 			},
 		}
 
@@ -284,7 +371,7 @@ func TestList(t *testing.T) {
 		}
 	})
 
-	t.Run("answers items and a null nextCursor on the last page", func(t *testing.T) {
+	t.Run("answers the items with the page, the limit and the total", func(t *testing.T) {
 		t.Parallel()
 
 		completed := entities.Todo{
@@ -295,97 +382,24 @@ func TestList(t *testing.T) {
 			UpdatedAt:   time.Date(2026, 12, 28, 8, 0, 0, 0, time.UTC),
 		}
 		service := todomocks.NewService(t)
-		service.EXPECT().List(mock.Anything, ports.TodoListQuery{Sort: ports.TodoSortCreatedAtDesc, Limit: 20}).Return(ports.TodoPage{Items: []entities.Todo{storedTodo(), completed}}, nil).Once()
+		service.EXPECT().List(mock.Anything, ports.TodoListQuery{Sort: ports.TodoSortCreatedAt, Order: ports.SortDescending, Page: 2, Limit: 2}).Return(ports.TodoPage{Items: []entities.Todo{storedTodo(), completed}, Total: 57}, nil).Once()
 
-		resp := listTodos(t, service, "")
+		resp := listTodos(t, service, "?page=2&limit=2")
 
 		require.Equal(t, nethttp.StatusOK, resp.StatusCode)
-		require.JSONEq(t, `{"items":[`+storedTodoJSON+`,{"id":"01940000-0000-7000-8000-000000000001","title":"Call mom","completed":true,"createdAt":"2026-12-26T09:00:00Z","updatedAt":"2026-12-28T08:00:00Z"}],"nextCursor":null}`, resp.Body)
+		require.JSONEq(t, `{"items":[`+storedTodoJSON+`,{"id":"01940000-0000-7000-8000-000000000001","title":"Call mom","completed":true,"createdAt":"2026-12-26T09:00:00Z","updatedAt":"2026-12-28T08:00:00Z"}],"page":2,"limit":2,"total":57}`, resp.Body)
 	})
 
-	t.Run("answers an empty items array", func(t *testing.T) {
+	t.Run("answers an empty items array and the total for a page past the last", func(t *testing.T) {
 		t.Parallel()
 
 		service := todomocks.NewService(t)
-		service.EXPECT().List(mock.Anything, ports.TodoListQuery{Sort: ports.TodoSortCreatedAtDesc, Limit: 20}).Return(ports.TodoPage{}, nil).Once()
+		service.EXPECT().List(mock.Anything, ports.TodoListQuery{Sort: ports.TodoSortCreatedAt, Order: ports.SortDescending, Page: 9, Limit: 20}).Return(ports.TodoPage{Total: 5}, nil).Once()
 
-		resp := listTodos(t, service, "")
-
-		require.Equal(t, nethttp.StatusOK, resp.StatusCode)
-		require.JSONEq(t, `{"items":[],"nextCursor":null}`, resp.Body)
-	})
-
-	t.Run("returns a nextCursor that the next request accepts", func(t *testing.T) {
-		t.Parallel()
-
-		tests := []struct {
-			name      string
-			query     string
-			sort      ports.TodoSort
-			completed *bool
-			next      ports.TodoPosition
-		}{
-			{
-				name: "by default",
-				sort: ports.TodoSortCreatedAtDesc,
-				next: ports.TodoPosition{ID: "01940000-0000-7000-8000-00000000000a", CreatedAt: time.Date(2026, 12, 27, 10, 0, 0, 123456000, time.UTC)},
-			},
-			{
-				name:      "by creation time with a filter",
-				query:     "sort=createdAt&completed=true",
-				sort:      ports.TodoSortCreatedAtAsc,
-				completed: new(true),
-				next:      ports.TodoPosition{ID: "01940000-0000-7000-8000-00000000000b", CreatedAt: time.Date(2026, 12, 31, 23, 59, 59, 999999000, time.UTC)},
-			},
-			{
-				name:  "by title",
-				query: "sort=title",
-				sort:  ports.TodoSortTitleAsc,
-				next:  ports.TodoPosition{ID: "01940000-0000-7000-8000-00000000000c", Title: "Çay & simit? 100% / +"},
-			},
-			{
-				name:      "by title descending with a filter",
-				query:     "sort=-title&completed=false",
-				sort:      ports.TodoSortTitleDesc,
-				completed: new(false),
-				next:      ports.TodoPosition{ID: "01940000-0000-7000-8000-00000000000d", Title: "İzmir"},
-			},
-		}
-
-		for _, tt := range tests {
-			t.Run(tt.name, func(t *testing.T) {
-				t.Parallel()
-
-				next := tt.next
-				service := todomocks.NewService(t)
-				service.EXPECT().List(mock.Anything, ports.TodoListQuery{Sort: tt.sort, Completed: tt.completed, Limit: 20}).Return(ports.TodoPage{Items: []entities.Todo{storedTodo()}, Next: &next}, nil).Once()
-				service.EXPECT().List(mock.Anything, ports.TodoListQuery{Sort: tt.sort, Completed: tt.completed, After: &next, Limit: 20}).Return(ports.TodoPage{Items: []entities.Todo{}}, nil).Once()
-
-				cursor := nextCursor(t, listTodos(t, service, "?"+tt.query))
-				resp := listTodos(t, service, "?"+strings.TrimPrefix(tt.query+"&cursor="+cursor, "&"))
-
-				require.Equal(t, nethttp.StatusOK, resp.StatusCode)
-				require.JSONEq(t, `{"items":[],"nextCursor":null}`, resp.Body)
-			})
-		}
-	})
-
-	t.Run("treats an absent sort as -createdAt when it checks a cursor", func(t *testing.T) {
-		t.Parallel()
-
-		stored := storedTodo()
-		cursor := issueCursor(t, "", ports.TodoListQuery{Sort: ports.TodoSortCreatedAtDesc, Limit: 20})
-		service := todomocks.NewService(t)
-		service.EXPECT().List(mock.Anything, ports.TodoListQuery{
-			Sort:  ports.TodoSortCreatedAtDesc,
-			After: &ports.TodoPosition{ID: stored.ID, CreatedAt: stored.CreatedAt},
-			Limit: 20,
-		}).Return(ports.TodoPage{Items: []entities.Todo{}}, nil).Once()
-
-		resp := listTodos(t, service, "?sort=-createdAt&cursor="+cursor)
+		resp := listTodos(t, service, "?page=9")
 
 		require.Equal(t, nethttp.StatusOK, resp.StatusCode)
-		require.JSONEq(t, `{"items":[],"nextCursor":null}`, resp.Body)
+		require.JSONEq(t, `{"items":[],"page":9,"limit":20,"total":5}`, resp.Body)
 	})
 
 	t.Run("reports an empty query key as unknown without a parameter", func(t *testing.T) {
@@ -397,120 +411,11 @@ func TestList(t *testing.T) {
 		require.JSONEq(t, `{"type":"/problems/invalid-parameters","title":"The request parameters are not valid.","status":400,"requestId":"test-request-id","errors":[{"code":"unknown"}]}`, resp.Body)
 	})
 
-	t.Run("rejects a cursor that cannot be decoded", func(t *testing.T) {
-		t.Parallel()
-
-		encode := func(payload string) string {
-			return base64.RawURLEncoding.EncodeToString([]byte(payload))
-		}
-		tests := []struct {
-			name   string
-			sort   string
-			cursor string
-		}{
-			{name: "with base64 padding", cursor: "e30="},
-			{name: "not JSON", cursor: encode(`not json`)},
-			{name: "with an unknown member", cursor: encode(`{"v":1,"sort":"-createdAt","id":"01940000-0000-7000-8000-000000000000","createdAt":"2026-12-27T10:00:00Z","extra":true}`)},
-			{name: "of another version", cursor: encode(`{"v":2,"sort":"-createdAt","id":"01940000-0000-7000-8000-000000000000","createdAt":"2026-12-27T10:00:00Z"}`)},
-			{name: "without a version", cursor: encode(`{"sort":"-createdAt","id":"01940000-0000-7000-8000-000000000000","createdAt":"2026-12-27T10:00:00Z"}`)},
-			{name: "with an id that is not a UUID", cursor: encode(`{"v":1,"sort":"-createdAt","id":"not-a-uuid","createdAt":"2026-12-27T10:00:00Z"}`)},
-			{name: "with a creation time that is not a time", cursor: encode(`{"v":1,"sort":"-createdAt","id":"01940000-0000-7000-8000-000000000000","createdAt":"yesterday"}`)},
-			{name: "of a -createdAt sort without its creation time", cursor: encode(`{"v":1,"sort":"-createdAt","id":"01940000-0000-7000-8000-000000000000","title":"Buy milk"}`)},
-			{name: "of a createdAt sort without its creation time", sort: "createdAt", cursor: encode(`{"v":1,"sort":"createdAt","id":"01940000-0000-7000-8000-000000000000"}`)},
-			{name: "of a title sort without its title", sort: "title", cursor: encode(`{"v":1,"sort":"title","id":"01940000-0000-7000-8000-000000000000","createdAt":"2026-12-27T10:00:00Z"}`)},
-			{name: "of a -title sort with an empty title", sort: "-title", cursor: encode(`{"v":1,"sort":"-title","id":"01940000-0000-7000-8000-000000000000","title":""}`)},
-			{name: "of a title sort with a control character in the title", sort: "title", cursor: encode(`{"v":1,"sort":"title","id":"01940000-0000-7000-8000-000000000000","title":"a\u0000b"}`)},
-			{name: "of an unknown sort", cursor: encode(`{"v":1,"sort":"updatedAt","id":"01940000-0000-7000-8000-000000000000","createdAt":"2026-12-27T10:00:00Z"}`)},
-			{name: "empty", cursor: ""},
-		}
-
-		for _, tt := range tests {
-			t.Run(tt.name, func(t *testing.T) {
-				t.Parallel()
-
-				query := "?cursor=" + tt.cursor
-				if tt.sort != "" {
-					query = "?sort=" + tt.sort + "&cursor=" + tt.cursor
-				}
-				resp := listTodos(t, todomocks.NewService(t), query)
-
-				requireParameterErrors(t, resp, `[{"parameter":"cursor","code":"invalid"}]`)
-			})
-		}
-	})
-
-	t.Run("rejects a cursor issued for another sort", func(t *testing.T) {
-		t.Parallel()
-
-		tests := []struct {
-			name     string
-			issuedTo string
-			received ports.TodoListQuery
-			sentWith string
-		}{
-			{name: "title sent with -title", issuedTo: "?sort=title", received: ports.TodoListQuery{Sort: ports.TodoSortTitleAsc, Limit: 20}, sentWith: "?sort=-title&cursor="},
-			{name: "-createdAt sent with createdAt", issuedTo: "", received: ports.TodoListQuery{Sort: ports.TodoSortCreatedAtDesc, Limit: 20}, sentWith: "?sort=createdAt&cursor="},
-		}
-
-		for _, tt := range tests {
-			t.Run(tt.name, func(t *testing.T) {
-				t.Parallel()
-
-				cursor := issueCursor(t, tt.issuedTo, tt.received)
-
-				requireInvalidCursor(t, listTodos(t, todomocks.NewService(t), tt.sentWith+cursor))
-			})
-		}
-	})
-
-	t.Run("rejects a cursor issued for another filter", func(t *testing.T) {
-		t.Parallel()
-
-		tests := []struct {
-			name     string
-			issuedTo string
-			received ports.TodoListQuery
-			sentWith string
-		}{
-			{name: "true sent with false", issuedTo: "?completed=true", received: ports.TodoListQuery{Completed: new(true), Limit: 20}, sentWith: "?completed=false&cursor="},
-			{name: "true sent without a filter", issuedTo: "?completed=true", received: ports.TodoListQuery{Completed: new(true), Limit: 20}, sentWith: "?cursor="},
-			{name: "all sent with false", issuedTo: "", received: ports.TodoListQuery{Limit: 20}, sentWith: "?completed=false&cursor="},
-		}
-
-		for _, tt := range tests {
-			t.Run(tt.name, func(t *testing.T) {
-				t.Parallel()
-
-				cursor := issueCursor(t, tt.issuedTo, tt.received)
-
-				requireInvalidCursor(t, listTodos(t, todomocks.NewService(t), tt.sentWith+cursor))
-			})
-		}
-	})
-
-	t.Run("rejects a cursor sent without its sort", func(t *testing.T) {
-		t.Parallel()
-
-		cursor := issueCursor(t, "?sort=title", ports.TodoListQuery{Sort: ports.TodoSortTitleAsc, Limit: 20})
-
-		requireInvalidCursor(t, listTodos(t, todomocks.NewService(t), "?cursor="+cursor))
-	})
-
-	t.Run("reports parameter errors before it checks the cursor", func(t *testing.T) {
-		t.Parallel()
-
-		cursor := issueCursor(t, "?sort=title", ports.TodoListQuery{Sort: ports.TodoSortTitleAsc, Limit: 20})
-
-		resp := listTodos(t, todomocks.NewService(t), "?sort=-title&limit=0&cursor="+cursor)
-
-		requireParameterErrors(t, resp, `[{"parameter":"limit","code":"invalid"}]`)
-	})
-
 	t.Run("answers 500 when the service fails", func(t *testing.T) {
 		t.Parallel()
 
 		service := todomocks.NewService(t)
-		service.EXPECT().List(mock.Anything, ports.TodoListQuery{Sort: ports.TodoSortCreatedAtDesc, Limit: 20}).Return(ports.TodoPage{}, errors.New("secret detail")).Once()
+		service.EXPECT().List(mock.Anything, ports.TodoListQuery{Sort: ports.TodoSortCreatedAt, Order: ports.SortDescending, Page: 1, Limit: 20}).Return(ports.TodoPage{}, errors.New("secret detail")).Once()
 
 		resp := send(t, service, nethttp.MethodGet, "/api/v1/todos", "", "", "Request failed")
 

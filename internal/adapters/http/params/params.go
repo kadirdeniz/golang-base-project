@@ -1,8 +1,6 @@
 package params
 
 import (
-	"encoding/base64"
-	"encoding/json/v2"
 	"errors"
 	"reflect"
 	"slices"
@@ -12,8 +10,6 @@ import (
 
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/validation"
 )
-
-var ErrCursorMismatch = errors.New("cursor does not match the request")
 
 type Error struct {
 	Parameter string
@@ -74,24 +70,6 @@ func Bind(c fiber.Ctx, path, query any) Errors {
 	}
 
 	return sorted(errs)
-}
-
-func EncodeCursor(payload any) (string, error) {
-	data, err := json.Marshal(payload)
-	if err != nil {
-		return "", err
-	}
-
-	return base64.RawURLEncoding.EncodeToString(data), nil
-}
-
-func DecodeCursor(s string, payload any) error {
-	data, err := base64.RawURLEncoding.DecodeString(s)
-	if err != nil {
-		return err
-	}
-
-	return json.Unmarshal(data, payload, json.RejectUnknownMembers(true))
 }
 
 func queryKeys(query any) []string {

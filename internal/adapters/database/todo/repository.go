@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
+	"math"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -52,34 +52,38 @@ func (r *Repository) Get(ctx context.Context, id string) (entities.Todo, error) 
 }
 
 func (r *Repository) List(ctx context.Context, query ports.TodoListQuery) (ports.TodoPage, error) {
-	order, ok := listOrders[query.Sort]
+	orders, ok := listOrders[query.Sort]
 	if !ok {
-		return ports.TodoPage{}, fmt.Errorf("unknown todo sort %d", query.Sort)
+		return ports.TodoPage{}, fmt.Errorf("unknown todo sort field %d", query.Sort)
+	}
+	orderBy, ok := orders[query.Order]
+	if !ok {
+		return ports.TodoPage{}, fmt.Errorf("unknown sort order %d", query.Order)
+	}
+	if query.Page < 1 {
+		return ports.TodoPage{}, fmt.Errorf("todo list page %d is below 1", query.Page)
 	}
 	if query.Limit < 1 {
 		return ports.TodoPage{}, fmt.Errorf("todo list limit %d is below 1", query.Limit)
 	}
 
-	args := pgx.NamedArgs{"limit": query.Limit + 1}
-	var conditions []string
+	var where string
 	if query.Completed != nil {
-		conditions = append(conditions, completionConditions[*query.Completed])
-	}
-	if query.After != nil {
-		conditions = append(conditions, order.after)
-		args["value"] = order.value(*query.After)
-		args["id"] = query.After.ID
+		where = ` WHERE ` + completionConditions[*query.Completed]
 	}
 
-	sql := `SELECT id, title, completed_at, created_at, updated_at FROM todos`
-	if len(conditions) > 0 {
-		sql += ` WHERE ` + strings.Join(conditions, ` AND `)
-	}
-	sql += ` ORDER BY ` + order.orderBy + ` LIMIT @limit`
-
-	rows, _ := database.Conn(ctx, r.pool).Query(ctx, sql, args)
+	conn := database.Conn(ctx, r.pool)
+	rows, _ := conn.Query(ctx,
+		`SELECT id, title, completed_at, created_at, updated_at FROM todos`+where+` ORDER BY `+orderBy+` LIMIT @limit OFFSET @offset`,
+		pgx.NamedArgs{"limit": query.Limit, "offset": pageOffset(query.Page, query.Limit)},
+	)
 	found, err := pgx.CollectRows(rows, pgx.RowToStructByName[schema])
 	if err != nil {
+		return ports.TodoPage{}, err
+	}
+
+	var total int
+	if err := conn.QueryRow(ctx, `SELECT count(*) FROM todos`+where).Scan(&total); err != nil {
 		return ports.TodoPage{}, err
 	}
 
@@ -87,13 +91,8 @@ func (r *Repository) List(ctx context.Context, query ports.TodoListQuery) (ports
 	for _, row := range found {
 		items = append(items, toDomain(row))
 	}
-	if len(items) <= query.Limit {
-		return ports.TodoPage{Items: items}, nil
-	}
 
-	items = items[:query.Limit]
-
-	return ports.TodoPage{Items: items, Next: order.position(items[len(items)-1])}, nil
+	return ports.TodoPage{Items: items, Total: total}, nil
 }
 
 func (r *Repository) Update(ctx context.Context, id string, patch ports.TodoPatch) (entities.Todo, error) {
@@ -134,17 +133,15 @@ func collectTodo(rows pgx.Rows) (entities.Todo, error) {
 	return toDomain(row), nil
 }
 
-type listOrder struct {
-	byTitle bool
-	after   string
-	orderBy string
-}
-
-var listOrders = map[ports.TodoSort]listOrder{
-	ports.TodoSortCreatedAtDesc: {after: `(created_at, id) < (@value, @id)`, orderBy: `created_at DESC, id DESC`},
-	ports.TodoSortCreatedAtAsc:  {after: `(created_at, id) > (@value, @id)`, orderBy: `created_at ASC, id ASC`},
-	ports.TodoSortTitleAsc:      {byTitle: true, after: `(title, id) > (@value, @id)`, orderBy: `title ASC, id ASC`},
-	ports.TodoSortTitleDesc:     {byTitle: true, after: `(title, id) < (@value, @id)`, orderBy: `title DESC, id DESC`},
+var listOrders = map[ports.TodoSortField]map[ports.SortOrder]string{
+	ports.TodoSortCreatedAt: {
+		ports.SortAscending:  `created_at ASC, id ASC`,
+		ports.SortDescending: `created_at DESC, id DESC`,
+	},
+	ports.TodoSortTitle: {
+		ports.SortAscending:  `title ASC, id ASC`,
+		ports.SortDescending: `title DESC, id DESC`,
+	},
 }
 
 var completionConditions = map[bool]string{
@@ -152,18 +149,11 @@ var completionConditions = map[bool]string{
 	false: `completed_at IS NULL`,
 }
 
-func (o listOrder) value(position ports.TodoPosition) any {
-	if o.byTitle {
-		return position.Title
+func pageOffset(page, limit int) int64 {
+	skipped := int64(page - 1)
+	if skipped > math.MaxInt64/int64(limit) {
+		return math.MaxInt64
 	}
 
-	return position.CreatedAt
-}
-
-func (o listOrder) position(t entities.Todo) *ports.TodoPosition {
-	if o.byTitle {
-		return &ports.TodoPosition{ID: t.ID, Title: t.Title}
-	}
-
-	return &ports.TodoPosition{ID: t.ID, CreatedAt: t.CreatedAt}
+	return skipped * int64(limit)
 }

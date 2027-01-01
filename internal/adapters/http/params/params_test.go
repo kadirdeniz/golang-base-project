@@ -1,15 +1,10 @@
 package params_test
 
 import (
-	"encoding/base64"
-	"encoding/json/jsontext"
-	"encoding/json/v2"
 	nethttp "net/http"
 	"net/http/httptest"
-	"net/url"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/require"
@@ -19,20 +14,13 @@ import (
 	"github.com/kadirdeniz/golang-base-project/test/fibertest"
 )
 
-type cursor struct {
-	Version   int       `json:"v"`
-	Sort      string    `json:"sort"`
-	Title     string    `json:"title"`
-	CreatedAt time.Time `json:"createdAt"`
-}
-
 type todoPath struct {
 	ID string `uri:"todoId" validate:"uuid"`
 }
 
 type listQuery struct {
 	Limit string `query:"limit" validate:"omitempty,number"`
-	Sort  string `query:"sort" validate:"omitempty,oneof=title -title"`
+	Sort  string `query:"sort" validate:"omitempty,oneof=createdAt title"`
 }
 
 type pagePath struct {
@@ -83,7 +71,7 @@ func TestBind(t *testing.T) {
 
 		var path todoPath
 		var query listQuery
-		errs := handle(t, "/todos/:todoId", "/todos/01940000-0000-7000-8000-00000000ABCD?limit=5&sort=-title", func(c fiber.Ctx) params.Errors {
+		errs := handle(t, "/todos/:todoId", "/todos/01940000-0000-7000-8000-00000000ABCD?limit=5&sort=createdAt", func(c fiber.Ctx) params.Errors {
 			var p todoPath
 			var q listQuery
 			errs := params.Bind(c, &p, &q)
@@ -94,7 +82,7 @@ func TestBind(t *testing.T) {
 
 		require.Empty(t, errs)
 		require.Equal(t, todoPath{ID: "01940000-0000-7000-8000-00000000ABCD"}, path)
-		require.Equal(t, listQuery{Limit: "5", Sort: "-title"}, query)
+		require.Equal(t, listQuery{Limit: "5", Sort: "createdAt"}, query)
 	})
 
 	t.Run("reports keys the query does not define as unknown", func(t *testing.T) {
@@ -142,7 +130,7 @@ func TestBind(t *testing.T) {
 			name   string
 			target string
 		}{
-			{name: "with different values", target: "/todos/01940000-0000-7000-8000-000000000000?sort=title&sort=-title"},
+			{name: "with different values", target: "/todos/01940000-0000-7000-8000-000000000000?sort=title&sort=createdAt"},
 			{name: "with equal values", target: "/todos/01940000-0000-7000-8000-000000000000?sort=title&sort=title"},
 		}
 
@@ -316,15 +304,15 @@ func TestErrors_Add(t *testing.T) {
 			errs params.Errors
 			want params.Errors
 		}{
-			{name: "to no errors", errs: nil, want: params.Errors{{Parameter: "cursor", Code: "invalid"}}},
-			{name: "to other errors", errs: params.Errors{{Parameter: "limit", Code: "invalid"}}, want: params.Errors{{Parameter: "limit", Code: "invalid"}, {Parameter: "cursor", Code: "invalid"}}},
+			{name: "to no errors", errs: nil, want: params.Errors{{Parameter: "page", Code: "invalid"}}},
+			{name: "to other errors", errs: params.Errors{{Parameter: "limit", Code: "invalid"}}, want: params.Errors{{Parameter: "limit", Code: "invalid"}, {Parameter: "page", Code: "invalid"}}},
 		}
 
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
 				t.Parallel()
 
-				require.Equal(t, tt.want, tt.errs.Add("cursor", "invalid"))
+				require.Equal(t, tt.want, tt.errs.Add("page", "invalid"))
 			})
 		}
 	})
@@ -332,9 +320,9 @@ func TestErrors_Add(t *testing.T) {
 	t.Run("keeps the first code of a parameter", func(t *testing.T) {
 		t.Parallel()
 
-		errs := params.Errors{{Parameter: "cursor", Code: "unknown"}}
+		errs := params.Errors{{Parameter: "page", Code: "unknown"}}
 
-		require.Equal(t, params.Errors{{Parameter: "cursor", Code: "unknown"}}, errs.Add("cursor", "invalid"))
+		require.Equal(t, params.Errors{{Parameter: "page", Code: "unknown"}}, errs.Add("page", "invalid"))
 	})
 }
 
@@ -366,73 +354,14 @@ func TestErrors_Err(t *testing.T) {
 
 		errs := params.Errors{
 			{Parameter: "zeta", Code: "unknown"},
-			{Parameter: "cursor", Code: "invalid"},
+			{Parameter: "page", Code: "invalid"},
 			{Code: "unknown"},
 		}
 
 		requireErrors(t, params.Errors{
 			{Code: "unknown"},
-			{Parameter: "cursor", Code: "invalid"},
+			{Parameter: "page", Code: "invalid"},
 			{Parameter: "zeta", Code: "unknown"},
 		}, errs.Err())
-	})
-}
-
-func TestEncodeCursor(t *testing.T) {
-	t.Parallel()
-
-	t.Run("encodes a URL-safe cursor that DecodeCursor gives back", func(t *testing.T) {
-		t.Parallel()
-
-		want := cursor{Version: 1, Sort: "title", Title: "Çay? >>>", CreatedAt: time.Date(2026, 12, 31, 10, 0, 0, 0, time.UTC)}
-
-		encoded, err := params.EncodeCursor(want)
-		require.NoError(t, err)
-		require.Equal(t, url.QueryEscape(encoded), encoded)
-
-		var got cursor
-		require.NoError(t, params.DecodeCursor(encoded, &got))
-		require.Equal(t, want, got)
-	})
-}
-
-func TestDecodeCursor(t *testing.T) {
-	t.Parallel()
-
-	t.Run("rejects a cursor that is not base64url without padding", func(t *testing.T) {
-		t.Parallel()
-
-		tests := []struct {
-			name   string
-			cursor string
-		}{
-			{name: "with +", cursor: "e3+0"},
-			{name: "with /", cursor: "e3/0"},
-			{name: "with =", cursor: "e30="},
-		}
-
-		for _, tt := range tests {
-			t.Run(tt.name, func(t *testing.T) {
-				t.Parallel()
-
-				var corrupt base64.CorruptInputError
-				require.ErrorAs(t, params.DecodeCursor(tt.cursor, &cursor{}), &corrupt)
-			})
-		}
-	})
-
-	t.Run("rejects a cursor that is not JSON", func(t *testing.T) {
-		t.Parallel()
-
-		var syntaxErr *jsontext.SyntacticError
-		require.ErrorAs(t, params.DecodeCursor(base64.RawURLEncoding.EncodeToString([]byte("not json")), &cursor{}), &syntaxErr)
-	})
-
-	t.Run("rejects a member the payload does not define", func(t *testing.T) {
-		t.Parallel()
-
-		err := params.DecodeCursor(base64.RawURLEncoding.EncodeToString([]byte(`{"v":1,"extra":true}`)), &cursor{})
-
-		require.ErrorIs(t, err, json.ErrUnknownName)
 	})
 }

@@ -26,11 +26,6 @@ var known = []struct {
 		Title:  "The request took too long.",
 		Status: fiber.StatusServiceUnavailable,
 	}},
-	{params.ErrCursorMismatch, Details{
-		Type:   "/problems/invalid-cursor",
-		Title:  "The cursor is not valid for this request.",
-		Status: fiber.StatusBadRequest,
-	}},
 	{ports.ErrNotFound, Details{
 		Type:   "/problems/not-found",
 		Title:  "The resource was not found.",

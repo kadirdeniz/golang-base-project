@@ -106,12 +106,6 @@ func TestNewErrorHandler(t *testing.T) {
 				body:   `{"type":"/problems/invalid-parameters","title":"The request parameters are not valid.","status":400,"requestId":"test-request-id","errors":[{"parameter":"limit","code":"invalid"},{"parameter":"x","code":"unknown"}]}`,
 			},
 			{
-				name:   "a cursor that does not match the request",
-				err:    params.ErrCursorMismatch,
-				status: nethttp.StatusBadRequest,
-				body:   `{"type":"/problems/invalid-cursor","title":"The cursor is not valid for this request.","status":400,"requestId":"test-request-id"}`,
-			},
-			{
 				name:   "a resource that does not exist",
 				err:    fmt.Errorf("get todo: %w", ports.ErrNotFound),
 				status: nethttp.StatusNotFound,

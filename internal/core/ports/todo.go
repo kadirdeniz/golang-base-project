@@ -3,7 +3,6 @@ package ports
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/kadirdeniz/golang-base-project/internal/core/entities"
 )
@@ -15,31 +14,31 @@ type TodoPatch struct {
 	Completed *bool
 }
 
-type TodoSort int
+type SortOrder int
 
 const (
-	TodoSortCreatedAtDesc TodoSort = iota
-	TodoSortCreatedAtAsc
-	TodoSortTitleAsc
-	TodoSortTitleDesc
+	SortAscending SortOrder = iota
+	SortDescending
 )
 
-type TodoPosition struct {
-	ID        string
-	CreatedAt time.Time
-	Title     string
-}
+type TodoSortField int
+
+const (
+	TodoSortCreatedAt TodoSortField = iota
+	TodoSortTitle
+)
 
 type TodoListQuery struct {
-	Sort      TodoSort
+	Sort      TodoSortField
+	Order     SortOrder
 	Completed *bool
-	After     *TodoPosition
+	Page      int
 	Limit     int
 }
 
 type TodoPage struct {
 	Items []entities.Todo
-	Next  *TodoPosition
+	Total int
 }
 
 type TodoRepository interface {

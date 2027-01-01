@@ -62,12 +62,13 @@ func (h *Handler) Create(c fiber.Ctx) error {
 }
 
 // @Summary      List todos
-// @Description  A page of todos. To fetch the next page, send nextCursor as cursor with the same sort and completed.
+// @Description  A page of todos and the number of todos that match the filter. A page past the last one answers an empty items array.
 // @Tags         todos
 // @Produce      json
+// @Param        page      query    int    false "The page number" minimum(1) default(1)
 // @Param        limit     query    int    false "The page size; a larger value is lowered to 100" minimum(1) maximum(100) default(20)
-// @Param        cursor    query    string false "The nextCursor of the previous page"
-// @Param        sort      query    string false "The order; a leading - means descending" Enums(createdAt,-createdAt,title,-title) default(-createdAt)
+// @Param        sort      query    string false "The member to sort by" Enums(createdAt,title) default(createdAt)
+// @Param        order     query    string false "The sort direction; absent means desc for createdAt and asc for title" Enums(asc,desc)
 // @Param        completed query    bool   false "Only completed (true) or open (false) todos; absent means all"
 // @Success      200       {object} ListResponse
 // @Failure      400       {object} problem.Details
@@ -77,31 +78,21 @@ func (h *Handler) Create(c fiber.Ctx) error {
 func (h *Handler) List(c fiber.Ctx) error {
 	var q listQuery
 	errs := params.Bind(c, nil, &q)
-	position, ok := q.decodeCursor()
+	page, ok := q.page()
 	if !ok {
-		errs = errs.Add("cursor", "invalid")
+		errs = errs.Add("page", "invalid")
 	}
 	if err := errs.Err(); err != nil {
 		return err
 	}
 
-	req := q.toRequest(position)
-	query, err := req.toQuery()
+	query := q.toQuery(page)
+	result, err := h.service.List(c.Context(), query)
 	if err != nil {
 		return err
 	}
 
-	page, err := h.service.List(c.Context(), query)
-	if err != nil {
-		return err
-	}
-
-	resp, err := req.toListResponse(page)
-	if err != nil {
-		return err
-	}
-
-	return c.JSON(resp)
+	return c.JSON(toListResponse(query, result))
 }
 
 // @Summary  Get a todo

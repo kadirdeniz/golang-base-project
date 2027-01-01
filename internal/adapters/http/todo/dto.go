@@ -5,32 +5,30 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"strconv"
-	"strings"
 	"time"
-	"unicode"
 
-	"github.com/google/uuid"
-
-	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/params"
 	"github.com/kadirdeniz/golang-base-project/internal/core/entities"
 	"github.com/kadirdeniz/golang-base-project/internal/core/ports"
 	coretodo "github.com/kadirdeniz/golang-base-project/internal/core/services/todo"
 )
 
 const (
+	defaultListPage  = 1
 	defaultListLimit = 20
 	maxListLimit     = 100
-	defaultListSort  = "-createdAt"
-	cursorVersion    = 1
+	defaultListSort  = "createdAt"
 )
 
 var errNullPatch = errors.New("a merge patch must be a JSON object")
 
-var listSorts = map[string]ports.TodoSort{
-	"-createdAt": ports.TodoSortCreatedAtDesc,
-	"createdAt":  ports.TodoSortCreatedAtAsc,
-	"title":      ports.TodoSortTitleAsc,
-	"-title":     ports.TodoSortTitleDesc,
+var listSorts = map[string]listSort{
+	"createdAt": {field: ports.TodoSortCreatedAt, order: ports.SortDescending},
+	"title":     {field: ports.TodoSortTitle, order: ports.SortAscending},
+}
+
+var listOrders = map[string]ports.SortOrder{
+	"asc":  ports.SortAscending,
+	"desc": ports.SortDescending,
 }
 
 var completionFilters = map[string]bool{
@@ -43,10 +41,16 @@ type todoPath struct {
 }
 
 type listQuery struct {
+	Page      string `query:"page" validate:"omitempty,number,startsnotwith=0"`
 	Limit     string `query:"limit" validate:"omitempty,number,startsnotwith=0"`
-	Sort      string `query:"sort" validate:"omitempty,oneof=createdAt -createdAt title -title"`
+	Sort      string `query:"sort" validate:"omitempty,oneof=createdAt title"`
+	Order     string `query:"order" validate:"omitempty,oneof=asc desc"`
 	Completed string `query:"completed" validate:"omitempty,oneof=true false"`
-	Cursor    string `query:"cursor"`
+}
+
+type listSort struct {
+	field ports.TodoSortField
+	order ports.SortOrder
 }
 
 type CreateRequest struct {
@@ -69,24 +73,10 @@ type Response struct {
 }
 
 type ListResponse struct {
-	Items      []Response `json:"items"`
-	NextCursor *string    `json:"nextCursor" extensions:"nullable"`
-}
-
-type listRequest struct {
-	sort      string
-	completed *bool
-	limit     int
-	cursor    *cursor
-}
-
-type cursor struct {
-	Version   int       `json:"v"`
-	Sort      string    `json:"sort"`
-	Completed *bool     `json:"completed,omitzero"`
-	ID        string    `json:"id"`
-	CreatedAt time.Time `json:"createdAt,omitzero"`
-	Title     string    `json:"title,omitzero"`
+	Items []Response `json:"items"`
+	Page  int        `json:"page"`
+	Limit int        `json:"limit"`
+	Total int        `json:"total"`
 }
 
 func (r *UpdateRequest) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
@@ -115,106 +105,46 @@ func toResponse(t entities.Todo) Response {
 	}
 }
 
-func (q listQuery) decodeCursor() (*cursor, bool) {
-	if q.Cursor == "" {
-		return nil, true
+func (q listQuery) page() (int, bool) {
+	if q.Page == "" {
+		return defaultListPage, true
 	}
 
-	var c cursor
-	if err := params.DecodeCursor(q.Cursor, &c); err != nil || !c.valid() {
-		return nil, false
-	}
+	page, err := strconv.Atoi(q.Page)
 
-	return &c, true
+	return page, err == nil
 }
 
-func (q listQuery) toRequest(position *cursor) listRequest {
-	req := listRequest{sort: defaultListSort, limit: defaultListLimit, cursor: position}
+func (q listQuery) toQuery(page int) ports.TodoListQuery {
+	sort := listSorts[defaultListSort]
 	if q.Sort != "" {
-		req.sort = q.Sort
+		sort = listSorts[q.Sort]
 	}
+	if q.Order != "" {
+		sort.order = listOrders[q.Order]
+	}
+
+	query := ports.TodoListQuery{Sort: sort.field, Order: sort.order, Page: page, Limit: defaultListLimit}
 	if q.Completed != "" {
 		completed := completionFilters[q.Completed]
-		req.completed = &completed
+		query.Completed = &completed
 	}
 	if q.Limit != "" {
 		limit, err := strconv.Atoi(q.Limit)
 		if errors.Is(err, strconv.ErrRange) {
 			limit = maxListLimit
 		}
-		req.limit = min(limit, maxListLimit)
+		query.Limit = min(limit, maxListLimit)
 	}
 
-	return req
+	return query
 }
 
-func (r listRequest) toQuery() (ports.TodoListQuery, error) {
-	query := ports.TodoListQuery{Sort: listSorts[r.sort], Completed: r.completed, Limit: r.limit}
-	if r.cursor == nil {
-		return query, nil
-	}
-
-	if !r.cursor.matches(r.sort, r.completed) {
-		return ports.TodoListQuery{}, params.ErrCursorMismatch
-	}
-	query.After = &ports.TodoPosition{ID: r.cursor.ID, CreatedAt: r.cursor.CreatedAt, Title: r.cursor.Title}
-
-	return query, nil
-}
-
-func (r listRequest) toListResponse(page ports.TodoPage) (ListResponse, error) {
+func toListResponse(query ports.TodoListQuery, page ports.TodoPage) ListResponse {
 	items := make([]Response, 0, len(page.Items))
 	for _, t := range page.Items {
 		items = append(items, toResponse(t))
 	}
-	if page.Next == nil {
-		return ListResponse{Items: items}, nil
-	}
 
-	position := cursor{
-		Version:   cursorVersion,
-		Sort:      r.sort,
-		Completed: r.completed,
-		ID:        page.Next.ID,
-	}
-	if sort := listSorts[r.sort]; sort == ports.TodoSortTitleAsc || sort == ports.TodoSortTitleDesc {
-		position.Title = page.Next.Title
-	} else {
-		position.CreatedAt = page.Next.CreatedAt
-	}
-
-	next, err := params.EncodeCursor(position)
-	if err != nil {
-		return ListResponse{}, err
-	}
-
-	return ListResponse{Items: items, NextCursor: &next}, nil
-}
-
-func (c cursor) valid() bool {
-	id, err := uuid.Parse(c.ID)
-	if c.Version != cursorVersion || err != nil || id.String() != c.ID {
-		return false
-	}
-
-	sort, known := listSorts[c.Sort]
-	if !known {
-		return false
-	}
-	if sort == ports.TodoSortTitleAsc || sort == ports.TodoSortTitleDesc {
-		return c.Title != "" && !strings.ContainsFunc(c.Title, unicode.IsControl)
-	}
-
-	return !c.CreatedAt.IsZero()
-}
-
-func (c cursor) matches(sort string, completed *bool) bool {
-	if c.Sort != sort {
-		return false
-	}
-	if c.Completed == nil || completed == nil {
-		return c.Completed == completed
-	}
-
-	return *c.Completed == *completed
+	return ListResponse{Items: items, Page: query.Page, Limit: query.Limit, Total: page.Total}
 }
