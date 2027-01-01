@@ -1,6 +1,7 @@
 package validation
 
 import (
+	"cmp"
 	"errors"
 	"reflect"
 	"strings"
@@ -19,8 +20,9 @@ var codes = map[string]string{
 var pathReplacer = strings.NewReplacer("[", ".", "]", "")
 
 type FieldError struct {
-	Path []string
-	Code string
+	Path      []string
+	Code      string
+	Parameter bool
 }
 
 type Errors []FieldError
@@ -40,7 +42,7 @@ type Validator struct {
 
 func New() *Validator {
 	validate := validator.New(validator.WithRequiredStructEnabled())
-	validate.RegisterTagNameFunc(jsonName)
+	validate.RegisterTagNameFunc(fieldName)
 	if err := validate.RegisterValidation("notblank", validators.NotBlank); err != nil {
 		panic(err)
 	}
@@ -59,11 +61,14 @@ func (v *Validator) Validate(out any) error {
 		return err
 	}
 
+	outType := reflect.Indirect(reflect.ValueOf(out)).Type()
 	fieldErrors := make(Errors, 0, len(validationErrors))
 	for _, e := range validationErrors {
+		field, _ := outType.FieldByName(e.StructField())
 		fieldErrors = append(fieldErrors, FieldError{
-			Path: path(e.Namespace()),
-			Code: code(e.Tag()),
+			Path:      path(e.Namespace()),
+			Code:      code(e.Tag()),
+			Parameter: field.Tag.Get("query") != "",
 		})
 	}
 
@@ -74,8 +79,8 @@ func noControl(fl validator.FieldLevel) bool {
 	return !strings.ContainsFunc(fl.Field().String(), unicode.IsControl)
 }
 
-func jsonName(field reflect.StructField) string {
-	name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+func fieldName(field reflect.StructField) string {
+	name, _, _ := strings.Cut(cmp.Or(field.Tag.Get("json"), field.Tag.Get("query")), ",")
 	if name == "-" {
 		return ""
 	}

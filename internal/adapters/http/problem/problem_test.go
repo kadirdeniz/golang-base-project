@@ -17,6 +17,7 @@ import (
 
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/problem"
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/validation"
+	"github.com/kadirdeniz/golang-base-project/internal/core/ports"
 	"github.com/kadirdeniz/golang-base-project/test/fibertest"
 	problemmocks "github.com/kadirdeniz/golang-base-project/test/mocks/adapters/http/problem"
 )
@@ -96,6 +97,24 @@ func TestNewErrorHandler(t *testing.T) {
 				err:    &fiber.BindError{Source: fiber.BindSourceBody, Err: errors.New("unexpected end of JSON input")},
 				status: nethttp.StatusBadRequest,
 				body:   `{"type":"/problems/malformed-body","title":"The request body is not valid JSON.","status":400,"requestId":"test-request-id"}`,
+			},
+			{
+				name:   "a validation error on a query parameter, always invalid",
+				err:    validation.Errors{{Path: []string{"limit"}, Code: "too_long", Parameter: true}},
+				status: nethttp.StatusUnprocessableEntity,
+				body:   `{"type":"/problems/validation-error","title":"Your request is not valid.","status":422,"requestId":"test-request-id","errors":[{"parameter":"limit","code":"invalid"}]}`,
+			},
+			{
+				name:   "a query parameter that cannot be parsed",
+				err:    &fiber.BindError{Source: fiber.BindSourceQuery, Field: "page", Err: errors.New("invalid syntax")},
+				status: nethttp.StatusUnprocessableEntity,
+				body:   `{"type":"/problems/validation-error","title":"Your request is not valid.","status":422,"requestId":"test-request-id","errors":[{"parameter":"page","code":"invalid"}]}`,
+			},
+			{
+				name:   "a resource that does not exist",
+				err:    fmt.Errorf("get todo: %w", ports.ErrNotFound),
+				status: nethttp.StatusNotFound,
+				body:   `{"type":"/problems/not-found","title":"The resource was not found.","status":404,"requestId":"test-request-id"}`,
 			},
 			{
 				name:   "a Fiber error",

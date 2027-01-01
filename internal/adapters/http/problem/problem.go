@@ -11,6 +11,7 @@ import (
 	"github.com/gofiber/utils/v2"
 
 	"github.com/kadirdeniz/golang-base-project/internal/adapters/http/validation"
+	"github.com/kadirdeniz/golang-base-project/internal/core/ports"
 )
 
 var pointerEscaper = strings.NewReplacer("~", "~0", "/", "~1")
@@ -23,6 +24,11 @@ var known = []struct {
 		Type:   "/problems/request-timeout",
 		Title:  "The request took too long.",
 		Status: fiber.StatusServiceUnavailable,
+	}},
+	{ports.ErrNotFound, Details{
+		Type:   "/problems/not-found",
+		Title:  "The resource was not found.",
+		Status: fiber.StatusNotFound,
 	}},
 }
 
@@ -39,8 +45,9 @@ type Details struct {
 }
 
 type FieldError struct {
-	Pointer string `json:"pointer"`
-	Code    string `json:"code"`
+	Pointer   string `json:"pointer,omitempty"`
+	Parameter string `json:"parameter,omitempty"`
+	Code      string `json:"code"`
 }
 
 func NewErrorHandler(logger Logger) fiber.ErrorHandler {
@@ -65,10 +72,11 @@ func describe(err error) (Details, bool) {
 	if errors.As(err, &validationErrors) {
 		fieldErrors := make([]FieldError, 0, len(validationErrors))
 		for _, e := range validationErrors {
-			fieldErrors = append(fieldErrors, FieldError{
-				Pointer: pointer(e.Path),
-				Code:    e.Code,
-			})
+			fieldErr := FieldError{Pointer: pointer(e.Path), Code: e.Code}
+			if e.Parameter {
+				fieldErr = FieldError{Parameter: strings.Join(e.Path, "."), Code: "invalid"}
+			}
+			fieldErrors = append(fieldErrors, fieldErr)
 		}
 
 		return validationProblem(fieldErrors), false
@@ -76,6 +84,10 @@ func describe(err error) (Details, bool) {
 
 	var bindErr *fiber.BindError
 	if errors.As(err, &bindErr) {
+		if bindErr.Source == fiber.BindSourceQuery {
+			return validationProblem([]FieldError{{Parameter: bindErr.Field, Code: "invalid"}}), false
+		}
+
 		var semanticErr *json.SemanticError
 		if errors.As(bindErr.Err, &semanticErr) {
 			code := "invalid"

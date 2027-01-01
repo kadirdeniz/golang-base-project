@@ -1,6 +1,6 @@
 # 0013. Application scope
 
-Status: accepted, 2026-12-27.
+Status: accepted, 2026-12-27; order of work changed, 2026-12-31: the web app comes after the todo API, before authentication.
 
 ## Decision
 
@@ -11,14 +11,17 @@ Status: accepted, 2026-12-27.
   - a queue and a worker are revisited later; no file storage.
 - The backend is built in slices, each with its own spec and plan:
   1. `POST /api/v1/todos` with the whole foundation (done);
-  2. the rest of the todo API: list with pagination, get, update, delete;
+  2. the rest of the todo API: list with pagination, get, update, delete (done; its contract is 0019);
   3. authentication and ownership;
   4. email verification.
-- The frontend (Next.js) comes after the backend, with design through the impeccable skill and an SEO reviewer agent. SEO is proven on public static pages (landing, sitemap, robots, canonical, `noindex` on the app's own pages), not on user data.
+- The order of work: slices 1 and 2, then the web app (Next.js) on that API, then slices 3 and 4. The web app gets its own spec and plan, like a slice.
+- The web app's design goes through the impeccable skill and an SEO reviewer agent. SEO is proven on public static pages (landing, sitemap, robots, canonical, `noindex` on the app's own pages), not on user data.
 
 ## Why
 
 Each slice should exercise patterns every real project needs (layers, pagination, ownership, mail) without logic that only a todo app needs.
+
+The owner wanted the todo CRUD done before the web app starts, so the web app has a real API to build on; authentication and email verification follow the web app (owner, 2026-12-30).
 
 ## Where it lives
 

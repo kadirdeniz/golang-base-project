@@ -4,13 +4,19 @@ import (
 	"context"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 
 	"github.com/kadirdeniz/golang-base-project/internal/core/entities"
+	"github.com/kadirdeniz/golang-base-project/internal/core/ports"
 	coretodo "github.com/kadirdeniz/golang-base-project/internal/core/services/todo"
 )
 
 type Service interface {
 	Create(ctx context.Context, input coretodo.CreateInput) (entities.Todo, error)
+	Get(ctx context.Context, id string) (entities.Todo, error)
+	List(ctx context.Context, query ports.TodoListQuery) (ports.TodoPage, error)
+	Update(ctx context.Context, id string, input coretodo.UpdateInput) (entities.Todo, error)
+	Delete(ctx context.Context, id string) error
 }
 
 type Handler struct {
@@ -48,11 +54,112 @@ func (h *Handler) Create(c fiber.Ctx) error {
 
 	c.Location(c.Route().Path + "/" + t.ID)
 
-	return c.Status(fiber.StatusCreated).JSON(Response{
-		ID:        t.ID,
-		Title:     t.Title,
-		Completed: t.Completed(),
-		CreatedAt: t.CreatedAt,
-		UpdatedAt: t.UpdatedAt,
-	})
+	return c.Status(fiber.StatusCreated).JSON(toResponse(t))
+}
+
+// @Summary      List todos
+// @Description  A page of todos and the number of todos that match the filter. A page past the last one answers an empty items array.
+// @Tags         todos
+// @Produce      json
+// @Param        page      query    int    false "The page number" minimum(1) maximum(1000000) default(1)
+// @Param        limit     query    int    false "The page size" minimum(1) maximum(100) default(20)
+// @Param        sort      query    string false "The member to sort by" Enums(createdAt,title) default(createdAt)
+// @Param        order     query    string false "The sort direction; absent means desc for createdAt and asc for title" Enums(asc,desc)
+// @Param        completed query    bool   false "Only completed (true) or open (false) todos; absent means all"
+// @Success      200       {object} ListResponse
+// @Failure      422       {object} problem.Details
+// @Failure      500       {object} problem.Details
+// @Failure      503       {object} problem.Details
+// @Router       /todos [get]
+func (h *Handler) List(c fiber.Ctx) error {
+	var q listQuery
+	if err := c.Bind().WithoutAutoHandling().Query(&q); err != nil {
+		return err
+	}
+
+	query := q.toQuery()
+	result, err := h.service.List(c.Context(), query)
+	if err != nil {
+		return err
+	}
+
+	return c.JSON(toListResponse(query, result))
+}
+
+// @Summary  Get a todo
+// @Tags     todos
+// @Produce  json
+// @Param    todoId path     string true "The todo's id" format(uuid)
+// @Success  200    {object} Response
+// @Failure  404    {object} problem.Details
+// @Failure  500    {object} problem.Details
+// @Failure  503    {object} problem.Details
+// @Router   /todos/{todoId} [get]
+func (h *Handler) Get(c fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("todoId"))
+	if err != nil {
+		return ports.ErrNotFound
+	}
+
+	t, err := h.service.Get(c.Context(), id.String())
+	if err != nil {
+		return err
+	}
+
+	return c.JSON(toResponse(t))
+}
+
+// @Summary      Update a todo
+// @Tags         todos
+// @Accept       json
+// @Produce      json
+// @Param        todoId path     string        true "The todo's id" format(uuid)
+// @Param        body   body     UpdateRequest true "The members to change; an absent or null member is left unchanged"
+// @Success      200    {object} Response
+// @Failure      400    {object} problem.Details
+// @Failure      404    {object} problem.Details
+// @Failure      413    {object} problem.Details
+// @Failure      415    {object} problem.Details
+// @Failure      422    {object} problem.Details
+// @Failure      500    {object} problem.Details
+// @Failure      503    {object} problem.Details
+// @Router       /todos/{todoId} [patch]
+func (h *Handler) Update(c fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("todoId"))
+	if err != nil {
+		return ports.ErrNotFound
+	}
+
+	var req UpdateRequest
+	if err := c.Bind().WithoutAutoHandling().Body(&req); err != nil {
+		return err
+	}
+
+	t, err := h.service.Update(c.Context(), id.String(), req.toInput())
+	if err != nil {
+		return err
+	}
+
+	return c.JSON(toResponse(t))
+}
+
+// @Summary  Delete a todo
+// @Tags     todos
+// @Param    todoId path string true "The todo's id" format(uuid)
+// @Success  204
+// @Failure  404    {object} problem.Details
+// @Failure  500    {object} problem.Details
+// @Failure  503    {object} problem.Details
+// @Router   /todos/{todoId} [delete]
+func (h *Handler) Delete(c fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("todoId"))
+	if err != nil {
+		return ports.ErrNotFound
+	}
+
+	if err := h.service.Delete(c.Context(), id.String()); err != nil {
+		return err
+	}
+
+	return c.SendStatus(fiber.StatusNoContent)
 }

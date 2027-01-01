@@ -9,7 +9,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/kadirdeniz/golang-base-project/internal/adapters/database"
 	"github.com/kadirdeniz/golang-base-project/test/postgres"
 )
 
@@ -47,7 +46,7 @@ func TestNewPool(t *testing.T) {
 		short, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 		defer cancel()
 
-		_, err := database.Conn(short, pool).Exec(short, "SELECT pg_sleep(1)")
+		_, err := pool.Exec(short, "SELECT pg_sleep(1)")
 
 		require.ErrorIs(t, err, context.DeadlineExceeded)
 	})
