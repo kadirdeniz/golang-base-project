@@ -114,37 +114,33 @@ func TestUpdate(t *testing.T) {
 		require.JSONEq(t, `{"id":"`+stored.ID+`","title":"Buy milk","completed":false,"createdAt":"2026-12-27T10:00:00Z","updatedAt":"2026-12-27T10:00:00Z"}`, resp.Body)
 	})
 
-	t.Run("rejects null on a member", func(t *testing.T) {
+	t.Run("treats null on a member as absent", func(t *testing.T) {
 		t.Parallel()
 
 		tests := []struct {
-			member string
-			body   string
+			name string
+			body string
+			want coretodo.UpdateInput
 		}{
-			{member: "title", body: `{"title":null,"completed":true}`},
-			{member: "completed", body: `{"title":"Buy milk","completed":null}`},
+			{name: "title", body: `{"title":null,"completed":true}`, want: coretodo.UpdateInput{Completed: new(true)}},
+			{name: "completed", body: `{"title":"Buy milk","completed":null}`, want: coretodo.UpdateInput{Title: new("Buy milk")}},
+			{name: "both", body: `{"completed":null,"title":null}`, want: coretodo.UpdateInput{}},
 		}
 
 		for _, tt := range tests {
-			t.Run(tt.member, func(t *testing.T) {
+			t.Run(tt.name, func(t *testing.T) {
 				t.Parallel()
 
-				resp := patchTodo(t, todomocks.NewService(t), tt.body, mergePatchJSON)
+				stored := storedTodo()
+				service := todomocks.NewService(t)
+				service.EXPECT().Update(mock.Anything, stored.ID, tt.want).Return(stored, nil).Once()
 
-				require.Equal(t, nethttp.StatusUnprocessableEntity, resp.StatusCode)
-				require.Equal(t, "application/problem+json", resp.Header.Get(fiber.HeaderContentType))
-				require.JSONEq(t, `{"type":"/problems/validation-error","title":"Your request is not valid.","status":422,"requestId":"test-request-id","errors":[{"pointer":"#/`+tt.member+`","code":"required"}]}`, resp.Body)
+				resp := patchTodo(t, service, tt.body, mergePatchJSON)
+
+				require.Equal(t, nethttp.StatusOK, resp.StatusCode)
+				require.JSONEq(t, `{"id":"`+stored.ID+`","title":"Buy milk","completed":false,"createdAt":"2026-12-27T10:00:00Z","updatedAt":"2026-12-27T10:00:00Z"}`, resp.Body)
 			})
 		}
-	})
-
-	t.Run("reports null on both members together", func(t *testing.T) {
-		t.Parallel()
-
-		resp := patchTodo(t, todomocks.NewService(t), `{"completed":null,"title":null}`, mergePatchJSON)
-
-		require.Equal(t, nethttp.StatusUnprocessableEntity, resp.StatusCode)
-		require.JSONEq(t, `{"type":"/problems/validation-error","title":"Your request is not valid.","status":422,"requestId":"test-request-id","errors":[{"pointer":"#/title","code":"required"},{"pointer":"#/completed","code":"required"}]}`, resp.Body)
 	})
 
 	t.Run("rejects an invalid title without calling the service", func(t *testing.T) {
@@ -272,7 +268,7 @@ func TestUpdate(t *testing.T) {
 	t.Run("answers 400 for an id that is not a UUID before reading the body", func(t *testing.T) {
 		t.Parallel()
 
-		resp := send(t, todomocks.NewService(t), nethttp.MethodPatch, "/api/v1/todos/not-a-uuid", `{"title":null}`, mergePatchJSON)
+		resp := send(t, todomocks.NewService(t), nethttp.MethodPatch, "/api/v1/todos/not-a-uuid", `{"title":""}`, mergePatchJSON)
 
 		require.Equal(t, nethttp.StatusBadRequest, resp.StatusCode)
 		require.JSONEq(t, `{"type":"/problems/invalid-parameters","title":"The request parameters are not valid.","status":400,"requestId":"test-request-id","errors":[{"parameter":"todoId","code":"invalid"}]}`, resp.Body)

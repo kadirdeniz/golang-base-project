@@ -469,11 +469,11 @@ const docTemplate = `{
                             "schema": {
                                 "$ref": "#/components/schemas/todo.UpdateRequest",
                                 "summary": "body",
-                                "description": "The members to change; an absent member is left unchanged"
+                                "description": "The members to change; an absent or null member is left unchanged"
                             }
                         }
                     },
-                    "description": "The members to change; an absent member is left unchanged",
+                    "description": "The members to change; an absent or null member is left unchanged",
                     "required": true
                 },
                 "responses": {

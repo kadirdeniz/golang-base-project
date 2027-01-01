@@ -134,7 +134,7 @@ func (h *Handler) Get(c fiber.Ctx) error {
 // @Accept       json
 // @Produce      json
 // @Param        todoId path     string        true "The todo's id" format(uuid)
-// @Param        body   body     UpdateRequest true "The members to change; an absent member is left unchanged"
+// @Param        body   body     UpdateRequest true "The members to change; an absent or null member is left unchanged"
 // @Success      200    {object} Response
 // @Failure      400    {object} problem.Details
 // @Failure      404    {object} problem.Details
@@ -155,12 +155,7 @@ func (h *Handler) Update(c fiber.Ctx) error {
 		return err
 	}
 
-	input, err := req.toInput(c.App().Config().StructValidator)
-	if err != nil {
-		return err
-	}
-
-	t, err := h.service.Update(c.Context(), path.ID, input)
+	t, err := h.service.Update(c.Context(), path.ID, req.toInput())
 	if err != nil {
 		return err
 	}
