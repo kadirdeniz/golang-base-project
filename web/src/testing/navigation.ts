@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react"
+import { useMemo, useSyncExternalStore } from "react"
 
 const changed = "locationchange"
 
@@ -34,5 +34,5 @@ function getSearch() {
 
 export function useSearchParams() {
   const search = useSyncExternalStore(subscribe, getSearch, getSearch)
-  return new URLSearchParams(search)
+  return useMemo(() => new URLSearchParams(search), [search])
 }

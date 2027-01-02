@@ -1,4 +1,5 @@
 import { cleanup } from "@testing-library/react"
+import { toast } from "sonner"
 import { afterAll, afterEach, vi } from "vitest"
 
 import { server } from "@/testing/mocks/server"
@@ -23,10 +24,13 @@ class RelativeRequest extends NativeRequest {
 
 globalThis.Request = RelativeRequest
 
+window.scrollTo = () => {}
+
 server.listen({ onUnhandledFrame: "error" })
 
 afterEach(() => {
   cleanup()
+  toast.dismiss()
   server.resetHandlers()
 })
 

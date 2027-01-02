@@ -1,6 +1,5 @@
 import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { HttpResponse } from "msw"
 import { expect, test } from "vitest"
 
 import { CreateTodoForm } from "@/features/todos/components/create-todo-form"
@@ -24,9 +23,9 @@ test("sends the title and clears the field", async () => {
   const user = userEvent.setup()
   let body: unknown
   server.use(
-    http.post("/todos", async ({ request }) => {
+    http.post("/todos", async ({ request, response }) => {
       body = await request.json()
-      return HttpResponse.json(todo({ title: "Buy milk" }), { status: 201 })
+      return response(201).json(todo({ title: "Buy milk" }))
     }),
   )
   renderWithProviders(<CreateTodoForm />)
@@ -44,17 +43,14 @@ test("sends the title and clears the field", async () => {
 test("shows the API's 422 under the field", async () => {
   const user = userEvent.setup()
   server.use(
-    http.post("/todos", () =>
-      HttpResponse.json(
-        {
-          type: "/problems/validation-error",
-          title: "Validation failed",
-          status: 422,
-          requestId: "r1",
-          errors: [{ pointer: "#/title", code: "too_long" }],
-        },
-        { status: 422 },
-      ),
+    http.post("/todos", ({ response }) =>
+      response(422).json({
+        type: "/problems/validation-error",
+        title: "Validation failed",
+        status: 422,
+        requestId: "r1",
+        errors: [{ pointer: "#/title", code: "too_long" }],
+      }),
     ),
   )
   renderWithProviders(<CreateTodoForm />)
@@ -70,16 +66,13 @@ test("shows the API's 422 under the field", async () => {
 test("shows a toast when the request fails", async () => {
   const user = userEvent.setup()
   server.use(
-    http.post("/todos", () =>
-      HttpResponse.json(
-        {
-          type: "/problems/internal",
-          title: "Internal error",
-          status: 500,
-          requestId: "r2",
-        },
-        { status: 500 },
-      ),
+    http.post("/todos", ({ response }) =>
+      response(500).json({
+        type: "/problems/internal",
+        title: "Internal error",
+        status: 500,
+        requestId: "r2",
+      }),
     ),
   )
   renderWithProviders(<CreateTodoForm />)
