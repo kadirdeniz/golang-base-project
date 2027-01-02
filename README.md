@@ -68,3 +68,14 @@ docs/           decisions, specs, plans and research
 - [`.claude/rules/`](.claude/rules/) holds every convention, grouped by area. Claude Code loads each file when it works on matching files; people read the same files.
 - [`docs/decisions/`](docs/decisions/) holds the decisions about this project: its scope and its exceptions to a rule.
 - [`CLAUDE.md`](CLAUDE.md) is the short map Claude Code reads first.
+
+## Start a new project from this repository
+
+1. Clone this repository into a folder named after the new project.
+2. Run `scripts/new-project.sh github.com/<owner>/<name>` in the clone. The name is the last path segment: lowercase letters, digits and hyphens, starting with a letter.
+3. Review the diff and commit. Check `LICENSE` (Apache 2.0, no copyright holder is filled in) and replace the placeholder paragraph in `CLAUDE.md` and `README.md`.
+4. Set the remote: `git remote set-url origin <url>`.
+5. Run `make env-up`, then the done gate: `make lint`, `make test`, `make build`, `make web-lint` and `make web-test`.
+6. Replace the todo example with the first feature, following its pattern.
+
+The script refuses to run on a dirty tree, on a module that is already renamed, and on a bad module path or name. It renames the module and the project in every tracked file, regenerates the generated files, removes this repository's specs, plans, research and project decisions, resets the project paragraph and the decisions index to placeholders, and deletes itself. It does not commit, touch git remotes, delete the todo code or change `.claude/settings.json`.
