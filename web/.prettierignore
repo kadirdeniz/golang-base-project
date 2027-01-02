@@ -1,0 +1,4 @@
+src/components/ui/
+src/types/api.ts
+pnpm-lock.yaml
+pnpm-workspace.yaml

@@ -1,0 +1,81 @@
+{
+  "app": {
+    "name": "Yapılacaklar",
+    "description": "Yapılacak işleri tek tek takip edin.",
+    "notifications": "Bildirimler",
+    "navigation": "Ana menü"
+  },
+  "home": {
+    "open": "Yapılacaklarıma git"
+  },
+  "themeToggle": {
+    "label": "Temayı değiştir",
+    "light": "Açık",
+    "dark": "Koyu",
+    "system": "Sistem"
+  },
+  "localeSwitcher": {
+    "label": "Dili değiştir",
+    "locale": "{locale, select, en {English} tr {Türkçe} other {Bilinmiyor}}"
+  },
+  "todos": {
+    "title": "Yapılacaklarım",
+    "titleError": "{code, select, required {Bir başlık girin.} too_long {Başlık en fazla 200 karakter olabilir.} other {Bu başlık kaydedilemiyor.}}",
+    "create": {
+      "label": "Yeni yapılacak",
+      "placeholder": "Ne yapılması gerekiyor?",
+      "submit": "Ekle",
+      "failed": "Yapılacak eklenemedi. Tekrar deneyin."
+    },
+    "toolbar": {
+      "filter": "Göster",
+      "all": "Tümü",
+      "active": "Bekleyen",
+      "completed": "Tamamlanan",
+      "sort": "Sırala",
+      "createdAt": "Eklenme tarihi",
+      "title": "Başlık",
+      "order": "Sıralama:",
+      "orders": {
+        "createdAt": "{order, select, asc {En eski önce} other {En yeni önce}}",
+        "title": "{order, select, asc {A’dan Z’ye} other {Z’den A’ya}}"
+      }
+    },
+    "list": {
+      "label": "Yapılacaklar",
+      "added": "{date} eklendi",
+      "edit": "Düzenle: {title}",
+      "count": "{total, plural, other {# yapılacak}}",
+      "emptyTitle": "{filter, select, active {Yapılacak bir şey kalmadı} completed {Henüz tamamlanan yok} other {Henüz yapılacak yok}}",
+      "emptyDescription": "{filter, select, active {Hepsi tamamlandı.} completed {Bir işi tamamladığınızda burada görünür.} other {İlkini yukarıdan ekleyin.}}",
+      "pastLastTitle": "Bu sayfa boş",
+      "pastLastDescription": "{pageCount, plural, other {Yalnızca # sayfa var.}}",
+      "errorTitle": "Yapılacaklarınız yüklenemedi",
+      "errorDescription": "Bağlantınızı kontrol edip tekrar deneyin.",
+      "retry": "Tekrar dene",
+      "toggleFailed": "Yapılacak güncellenemedi. Tekrar deneyin."
+    },
+    "edit": {
+      "label": "Başlık",
+      "save": "Kaydet",
+      "cancel": "Vazgeç",
+      "failed": "Başlık kaydedilemedi. Tekrar deneyin."
+    },
+    "delete": {
+      "trigger": "Sil: {title}",
+      "title": "Bu yapılacak silinsin mi?",
+      "description": "“{title}” silinecek. Bu işlem geri alınamaz.",
+      "confirm": "Sil",
+      "cancel": "Vazgeç",
+      "failed": "Yapılacak silinemedi. Tekrar deneyin."
+    },
+    "pagination": {
+      "label": "Sayfalar",
+      "previous": "Önceki",
+      "next": "Sonraki",
+      "previousLabel": "Önceki sayfaya git",
+      "nextLabel": "Sonraki sayfaya git",
+      "page": "Sayfa {page}"
+    }
+  }
+}

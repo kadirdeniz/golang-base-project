@@ -1,4 +1,4 @@
-.PHONY: help build env-up env-down urls dev migrate migration generate lint fmt test test-unit test-integration
+.PHONY: help build env-up env-down urls dev migrate migration generate lint fmt test test-unit test-integration web-install web-dev web-lint web-test web-build
 
 GOLANGCI_LINT_VERSION = v2.15.0
 GOLANGCI_LINT = bin/golangci-lint-$(GOLANGCI_LINT_VERSION)/golangci-lint
@@ -35,10 +35,11 @@ migrate: ## Apply the migrations, starting the environment if needed
 migration: ## Create a migration, for example make migration name=create_todos
 	go tool goose -dir $(MIGRATIONS_DIR) create $(name) sql
 
-generate: $(MOCKERY) ## Generate the OpenAPI spec, the Wire code and the mocks
+generate: $(MOCKERY) web-install ## Generate the OpenAPI spec, the Wire code, the mocks and the web's API types
 	go tool swag init --v3.1 -d internal/adapters/http -g server.go -o api
 	go tool wire gen ./cmd/...
 	$(MOCKERY)
+	pnpm --dir web generate
 
 build: ## Build the production image
 	docker build -f build/package/api/Dockerfile --build-arg VERSION=$(VERSION) -t $(IMAGE):$(VERSION) .
@@ -58,6 +59,23 @@ test-unit: ## Run the unit tests
 test-integration: export DOCKER_HOST ?= $(shell docker context inspect --format '{{.Endpoints.docker.Host}}')
 test-integration: ## Run the integration tests in throwaway PostgreSQL containers
 	go test -race -tags integration $(INTEGRATION_PACKAGES)
+
+web-install: ## Install the web app's dependencies from the lockfile
+	pnpm --dir web install --frozen-lockfile
+
+web-dev: ## Run the web app with hot reload on this checkout's web port
+	scripts/env.sh run sh -c 'API_ORIGIN="http://localhost:$$API_PORT" pnpm --dir web dev --port "$$WEB_PORT"'
+
+web-lint: ## Lint, check the formatting and type-check the web app
+	pnpm --dir web lint
+	pnpm --dir web format:check
+	pnpm --dir web typecheck
+
+web-test: ## Run the web app's tests
+	pnpm --dir web test
+
+web-build: ## Build the web app
+	pnpm --dir web build
 
 $(GOLANGCI_LINT):
 	curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b $(@D) $(GOLANGCI_LINT_VERSION)

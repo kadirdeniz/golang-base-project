@@ -25,6 +25,7 @@ compose() {
 set_ports() {
 	export DB_PORT=$((5432 + $1 * 10))
 	export API_PORT=$((8080 + $1 * 10))
+	export WEB_PORT=$((3000 + $1 * 10))
 }
 
 slot_project() {
@@ -100,7 +101,7 @@ port_busy() {
 
 slot_busy() {
 	set_ports "$1"
-	port_busy "$DB_PORT" || port_busy "$API_PORT"
+	port_busy "$DB_PORT" || port_busy "$API_PORT" || port_busy "$WEB_PORT"
 }
 
 project_exists() {
@@ -163,6 +164,7 @@ urls() {
 	cat <<EOF
 API:      http://localhost:$API_PORT/api/v1
 Swagger:  http://localhost:$API_PORT/swagger
+Web:      http://localhost:$WEB_PORT
 Postgres: localhost:$DB_PORT
 EOF
 }
@@ -188,7 +190,7 @@ down() {
 
 list() {
 	local file slot checkout
-	printf '%-6s%-48s%-10s%-6s%s\n' SLOT PROJECT POSTGRES API CHECKOUT
+	printf '%-6s%-48s%-10s%-6s%-6s%s\n' SLOT PROJECT POSTGRES API WEB CHECKOUT
 	for file in "$slots"/[0-9]*; do
 		if [ -f "$file" ]; then
 			slot="$(basename "$file")"
@@ -197,7 +199,7 @@ list() {
 				checkout=missing
 			fi
 			set_ports "$slot"
-			printf '%-6s%-48s%-10s%-6s%s\n' "$slot" "$(slot_project "$file")" "$DB_PORT" "$API_PORT" "$checkout"
+			printf '%-6s%-48s%-10s%-6s%-6s%s\n' "$slot" "$(slot_project "$file")" "$DB_PORT" "$API_PORT" "$WEB_PORT" "$checkout"
 		fi
 	done
 }
