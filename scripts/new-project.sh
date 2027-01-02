@@ -21,11 +21,12 @@ main() {
 	[ $# -eq 1 ] || fail "usage: scripts/new-project.sh <module path>, for example github.com/acme/todo-app"
 	local module="$1"
 	[[ "$module" =~ $module_pattern ]] || fail "not a module path: $module"
+	[[ "$module" != *"$base"* ]] || fail "the module path must not contain $base: $module"
 	local name="${module##*/}"
 	[[ "$name" =~ $name_pattern ]] || fail "the project name must match $name_pattern: $name"
 
 	local root
-	root="$(cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)" && pwd -P)" || fail "not inside a git checkout"
+	root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel 2>/dev/null)" || fail "not inside a git checkout"
 	cd "$root"
 
 	[ -z "$(git status --porcelain)" ] || fail "the working tree is not clean; commit or remove your changes first"
@@ -55,7 +56,7 @@ main() {
 
 	PLACEHOLDER="$placeholder" perl -0pi -e 's/(<!-- project:start -->\n).*?(<!-- project:end -->)/$1$ENV{PLACEHOLDER}\n$2/s' CLAUDE.md README.md
 	perl -0pi -e 's/(<!-- decisions:start -->\n).*?(<!-- decisions:end -->)/$1$2/s' CLAUDE.md
-	perl -0pi -e 's/^## Start a new project from this repository\n.*?(?=^## |\z)//ms' README.md
+	perl -0pi -e 's/\n^## Start a new project from this repository\n.*?(?=^## |\z)//ms' README.md
 
 	make generate
 	rm scripts/new-project.sh
@@ -68,9 +69,11 @@ Next steps:
   1. Review the diff: git status && git diff
   2. Check LICENSE: it is Apache 2.0 with no copyright holder.
   3. Replace the placeholder paragraph in CLAUDE.md and README.md.
-  4. Commit, then set the remote: git remote set-url origin <url>
-  5. Run make env-up, then the done gate: make lint test build, make web-lint web-test
-  6. Replace the todo example with your first feature, following its pattern.
+  4. Start a fresh history: rm -rf .git && git init -b main
+     then git add -A && git commit. This first commit on main is the one exception to "never commit to main".
+  5. git branch dev, git remote add origin <url>, git push -u origin main dev
+  6. Run make env-up, then the done gate in CLAUDE.md.
+  7. Replace the todo example with your first feature, following its pattern.
 NEXT
 }
 
