@@ -1,6 +1,6 @@
 # 0016. Tests
 
-Status: accepted, 2026-12-27; moved to testify with the test rules, 2026-12-30; shared test helpers moved under `test/`, 2026-12-30. The e2e part comes with the frontend.
+Status: accepted, 2026-12-27; moved to testify with the test rules, 2026-12-30; shared test helpers moved under `test/`, 2026-12-30. The e2e part comes with the frontend; the web test rules and `src/testing/`, 2027-01-02.
 
 ## Decision
 
@@ -51,6 +51,19 @@ Around the rules:
 - Logger mocks are generated with `unroll-variadic: false`, set once at the top of `.mockery.yml`. A logger's `args ...any` is matched as one `[]any`, with `mock.MatchedBy` only when a value cannot be known (a latency, a generated request id). A generated request id is captured with `.Run(...)` and compared with the response's `X-Request-ID` header.
 - Floats are compared with `require.InDelta(t, want, got, 0)`, because testifylint rejects `require.Equal` on floats.
 - Linters enforce the rules a linter can check: testifylint, paralleltest, tparallel, usetesting, testpackage, thelper, and forbidigo in `_test.go` files (no `assert`, no `.Maybe()`, no `time.Sleep`).
+
+### Web
+
+The web app's tests (`web/`, 0020, 0021) follow these rules.
+
+1. **Three kinds:** unit (pure functions, shared components), integration (a feature screen with only HTTP faked) and e2e (critical flows on the real system). Integration is the main kind.
+2. **Placement:** unit and integration tests sit beside the code as `*.test.ts(x)`; e2e tests are in `test/e2e/tests/*.spec.ts`; shared test code is in `web/src/testing/`.
+3. **What a test sees:** queries by role, label or text, as a user finds things; interaction through `@testing-library/user-event`; no snapshot tests.
+4. **Fakes:** HTTP only through MSW handlers typed from the OpenAPI (`openapi-msw` on the generated `paths`); an unhandled request fails the test; our own modules are never `vi.mock`ed; third-party boundaries jsdom lacks (`next/navigation`, `next-themes`, the next-intl navigation) may be replaced.
+5. **Independence:** each test renders with a new `QueryClient` and declares its own handlers with `server.use(...)`; e2e tests create their own data and look only at it.
+6. **Names:** `test("...")` starts with a verb in lower case and states the behaviour (`"shows a toast when the delete fails"`).
+
+`web/src/testing/` holds `setup-tests.ts` (starts the MSW server with `onUnhandledFrame: "error"`, resets its handlers after each test, replaces `useSearchParams` of `next/navigation` with one that follows `window.location`, and lets openapi-fetch's relative base URL resolve under Node's fetch), `mocks/server.ts` (the server with no default handlers, and the typed `http`), `data-generators.ts` (`todo(overrides)`), `navigation.ts` and `test-utils.tsx` (`renderWithProviders(ui, { locale, url })`). Vitest runs with `TZ=UTC`. The command is `make web-test`.
 
 ## Why
 
