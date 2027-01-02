@@ -81,9 +81,9 @@ web/
 
 ### Commands
 
-- `make web-install`: `pnpm --dir web install --frozen-lockfile`.
+- `make web-install`: `pnpm --dir web install --frozen-lockfile`, and the same for `test/e2e` (0016).
 - `make web-dev`: `next dev` on the checkout's web port, `3000 + 10n` for slot `n`, through `scripts/env.sh run` (0015), which starts the checkout's environment if needed. `make urls` prints the address.
-- `make web-lint`: ESLint, `prettier --check .`, and `next typegen && tsc --noEmit` (the route types come from `next typegen`).
+- `make web-lint`: ESLint, `prettier --check .`, and `next typegen && tsc --noEmit` (the route types come from `next typegen`); it also checks the formatting and types of `test/e2e` (0016).
 - `make web-test`: `vitest run`.
 - `make web-build`: `next build`.
 - `pnpm --dir web format` applies Prettier.

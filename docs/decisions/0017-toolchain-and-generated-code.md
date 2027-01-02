@@ -1,6 +1,6 @@
 # 0017. Toolchain and generated code
 
-Status: accepted, 2026-12-27; ginkgo removed from the tools, 2026-12-30; the web's API types added to the generated files, 2027-01-01.
+Status: accepted, 2026-12-27; ginkgo removed from the tools, 2026-12-30; the web's API types added to the generated files, 2027-01-01; `make test-e2e` added to the done gate, 2027-01-02.
 
 ## Decision
 

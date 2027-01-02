@@ -45,7 +45,7 @@ This repository is a reference project: a deliberately small todo app (Go API, P
 - [0013](docs/decisions/0013-application-scope.md) Application scope: todos with simple auth and email verification, built in slices; the web app after the todo API, then auth and email verification.
 - [0014](docs/decisions/0014-docker-production-only.md) Docker builds only the two-stage, distroless production images (API and web); migrations never at startup.
 - [0015](docs/decisions/0015-development-environment.md) Development environment: host development, dependencies-only compose, per-worktree environments through `env.sh`.
-- [0016](docs/decisions/0016-tests.md) Tests: testify and the test rules (parallel, mocks with expectations, a database per test), next to the code, mocks in `test/mocks`, e2e through the web later.
+- [0016](docs/decisions/0016-tests.md) Tests: testify and the test rules (parallel, mocks with expectations, a database per test), next to the code, mocks in `test/mocks`, the web test rules and `src/testing/`, e2e in `test/e2e` against the production images.
 - [0017](docs/decisions/0017-toolchain-and-generated-code.md) Toolchain and generated code: Go 1.27.5, tool install paths, generated files committed.
 - [0018](docs/decisions/0018-overnight-runs.md) Overnight runs: approve in the evening, run unattended, a pull request (or a draft with the blocker) in the morning.
 - [0019](docs/decisions/0019-list-api-contract.md) List API contract: page-based pagination (`page`, `limit`, `sort`, `order`, filters) bound by Fiber with typed members, `{items, page, limit, total}`, a default order per sort, unknown parameters ignored and invalid ones a 422 with `parameter`, a 404 for a malformed or missing id.

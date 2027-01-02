@@ -52,7 +52,7 @@ How the web app (0020) reaches the Go API, types its answers, reads and writes d
 
 - Vitest next to the code (0020): `lib/api-client.test.ts` (the 422 function), `features/todos/utils/todos-query.test.ts` (defaults, fallbacks, the order per sort), `components/locale-switcher.test.tsx` (the search params kept on a locale switch), and `features/todos/components/create-todo-form.test.tsx`. The form test renders the real form, hook, schema and client through `renderWithProviders`, and declares the API's answers with MSW handlers (0016): it checks the client validation message, the request body the form sends, the field error of a 422 and the toast of another error. No module of ours is `vi.mock`ed.
 - The todos screen is tested through the page: `app/[locale]/todos/page.test.tsx` renders `TodosPage`, which renders in jsdom, so the test covers the composition of the form, the toolbar and the list as the user gets it. One test per flow, with handlers typed from the OpenAPI through openapi-msw.
-- The Playwright e2e comes with its own slice (0015, 0016).
+- The Playwright e2e is `test/e2e` (0015, 0016).
 
 ## Why
 
