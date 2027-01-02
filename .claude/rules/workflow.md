@@ -104,8 +104,8 @@
 - Parallel agents need isolated checkouts and isolated databases. superpowers keeps the worktree after opening a pull request and never comes back after the merge, so the cleanup has to be a rule.
 - `EnterWorktree` by `name` would branch from `main`, so a feature would start from the wrong base.
 - The per-task reviews keep each step small and checked; the final review finds most of the critical and important defects that slip through them.
-- The owner wants to be sure the request is understood and the architecture is right before anything is built, then to let the agents finish without interruptions, and to decide in the evening and review in the morning: every stop in the night costs a whole day.
-- A rule that exists only as text drifts as soon as an agent forgets it. The owner wants hooks that every contributor gets, and no lock-in beyond the fixed stack.
+- Confirming the requirements and then the architecture before anything is built, and then running without interruption, catches a misunderstanding early and avoids a stop that costs a day: a run that halts in the night costs the morning's review a whole day.
+- A rule that exists only as text drifts as soon as an agent forgets it. Git hooks give every contributor the same gate, and the fixed stack is the only lock-in.
 
 ## Where it lives
 

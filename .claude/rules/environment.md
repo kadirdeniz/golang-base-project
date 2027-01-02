@@ -69,7 +69,7 @@ paths:
 
 ## E2E run
 
-- `make test-e2e` runs `scripts/env.sh e2e` in the Compose project `e2e-<env.sh project>` (for example `e2e-golang-base-project-main`). Two checkouts never share containers, networks or volumes, and the checkout's development environment is untouched.
+- `make test-e2e` runs `scripts/env.sh e2e` in the Compose project `e2e-<env.sh project>` (for example `e2e-<module name>-main`). Two checkouts never share containers, networks or volumes, and the checkout's development environment is untouched.
 - `deployments/compose.e2e.yaml` has postgres (extended from `compose.yaml`, without its host port and its named volume), a one-shot `migrate`, the API and web production images and a Playwright runner. No service publishes a port.
 - The steps are `compose build` and `compose run --rm e2e`; the script exits with the `run` code. Do not use `up --exit-code-from e2e`: it stops the whole run when the one-shot `migrate` exits.
 - An `EXIT` trap runs `compose down --volumes --remove-orphans`, and `INT` and `TERM` exit, so Ctrl-C cleans up too. The `down` ends in `|| true`: a failing cleanup must not replace the tests' exit code.
