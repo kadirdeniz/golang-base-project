@@ -15,11 +15,16 @@ else
 fi
 
 project="$(printf '%s' "$prefix-$name" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_-' '-')"
+e2e_project="e2e-$project"
 slots="$common/env-slots"
 max=9
 
 compose() {
 	docker compose -p "$project" --env-file "$root/.env.development" -f "$root/deployments/compose.yaml" "$@"
+}
+
+e2e_compose() {
+	docker compose -p "$e2e_project" --env-file "$root/.env.development" -f "$root/deployments/compose.e2e.yaml" "$@"
 }
 
 set_ports() {
@@ -190,18 +195,19 @@ down() {
 
 e2e() {
 	local code=0
-	local e2e_project="$project-e2e"
 	load
 	mkdir -p "$root/test/e2e/playwright-report" "$root/test/e2e/test-results"
-	e2e_compose() {
-		docker compose -p "$e2e_project" --env-file "$root/.env.development" -f "$root/deployments/compose.e2e.yaml" "$@"
-	}
+	trap 'e2e_compose down --volumes --remove-orphans' EXIT
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
 
 	e2e_compose build || code=$?
 	if [ "$code" -eq 0 ]; then
 		e2e_compose run --rm e2e || code=$?
+		if [ "$code" -ne 0 ]; then
+			e2e_compose logs --no-color --tail 200 migrate api web >&2 || true
+		fi
 	fi
-	e2e_compose down --volumes --remove-orphans
 	exit "$code"
 }
 
