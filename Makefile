@@ -8,6 +8,8 @@ MOCKERY = bin/mockery-$(MOCKERY_VERSION)/mockery
 MOCKERY_ARCHIVE = mockery_$(MOCKERY_VERSION:v%=%)_$(shell uname -s)_$(subst aarch64,arm64,$(shell uname -m)).tar.gz
 
 IMAGE = $(shell awk '$$1 == "module" { n = split($$2, part, "/"); print part[n]; exit }' go.mod)-api
+WEB_IMAGE = $(patsubst %-api,%-web,$(IMAGE))
+API_ORIGIN ?= http://api:8080
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
 MIGRATIONS_DIR = internal/adapters/database/migrations
@@ -41,8 +43,9 @@ generate: $(MOCKERY) web-install ## Generate the OpenAPI spec, the Wire code, th
 	$(MOCKERY)
 	pnpm --dir web generate
 
-build: ## Build the production image
+build: ## Build the production images
 	docker build -f build/package/api/Dockerfile --build-arg VERSION=$(VERSION) -t $(IMAGE):$(VERSION) .
+	docker build -f build/package/web/Dockerfile --build-arg API_ORIGIN=$(API_ORIGIN) -t $(WEB_IMAGE):$(VERSION) .
 
 lint: $(GOLANGCI_LINT) ## Check Wire and run the linters
 	go tool wire diff ./cmd/...

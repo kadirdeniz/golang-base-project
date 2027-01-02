@@ -1,0 +1,7 @@
+*
+!web
+web/node_modules
+web/.next
+web/tsconfig.tsbuildinfo
+web/src/testing
+**/*.test.*

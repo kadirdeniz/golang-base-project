@@ -24,7 +24,7 @@ This repository is a reference project: a deliberately small todo app (Go API, P
 - Environment: `make env-up`, `make urls`, `make env-down`; `scripts/env.sh ls` and `scripts/env.sh prune` (0015).
 - Run: `make dev` (API under air), `make migrate`, `make migration name=<verb>_<table>`.
 - Generate: `make generate` (OpenAPI, Wire, mocks, the web's API types; it runs `make web-install` first); never edit generated files.
-- Check: `make fmt`, `make lint`, `make test-unit`, `make test-integration`, `make test`, `make build`.
+- Check: `make fmt`, `make lint`, `make test-unit`, `make test-integration`, `make test`, `make build` (both images).
 - Done means `make fmt`, `make lint`, `make test` and `make build` pass, `make generate` leaves `git status` clean, govulncheck finds nothing, an API change is smoke-tested with `make dev`, and every new decision is recorded (0001, 0017).
 - Web: `make web-install`, `make web-dev` (the checkout's web port), `make web-lint`, `make web-test`, `make web-build`; `pnpm --dir web format` applies Prettier. A web change is done when `make web-lint`, `make web-test` and `make web-build` pass and both themes and both locales have been looked at with `make web-dev` (0020).
 
@@ -43,7 +43,7 @@ This repository is a reference project: a deliberately small todo app (Go API, P
 - [0011](docs/decisions/0011-deadlines.md) Deadlines: request timeout middleware, `statement_timeout`, 503 on timeout.
 - [0012](docs/decisions/0012-data-conventions.md) Data conventions: value entities, UUID v7, UTC, `INSERT ... RETURNING`, raw pgx on the pool (no Transactor until a use case needs one), columns computed in the UPDATE, page-based lists (one constant filter, `LIMIT`/`OFFSET` and a `count(*)`) with an index per sort, ICU collation on sorted text, goose migrations.
 - [0013](docs/decisions/0013-application-scope.md) Application scope: todos with simple auth and email verification, built in slices; the web app after the todo API, then auth and email verification.
-- [0014](docs/decisions/0014-docker-production-only.md) Docker builds only the two-stage, distroless production image; migrations never at startup.
+- [0014](docs/decisions/0014-docker-production-only.md) Docker builds only the two-stage, distroless production images (API and web); migrations never at startup.
 - [0015](docs/decisions/0015-development-environment.md) Development environment: host development, dependencies-only compose, per-worktree environments through `env.sh`.
 - [0016](docs/decisions/0016-tests.md) Tests: testify and the test rules (parallel, mocks with expectations, a database per test), next to the code, mocks in `test/mocks`, e2e through the web later.
 - [0017](docs/decisions/0017-toolchain-and-generated-code.md) Toolchain and generated code: Go 1.27.5, tool install paths, generated files committed.
