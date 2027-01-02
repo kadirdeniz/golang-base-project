@@ -52,10 +52,9 @@ test("shows the first page with each todo's added date and the count", async () 
   server.use(list.handler)
   renderWithProviders(<TodosPage />)
 
-  const items = await screen.findAllByRole("listitem")
-  const todos = within(screen.getByRole("list", { name: "Todos" }))
+  const todos = within(await screen.findByRole("list", { name: "Todos" }))
 
-  expect(items).toHaveLength(1)
+  expect(await todos.findAllByRole("listitem")).toHaveLength(1)
   expect(todos.getByText("Buy milk")).toBeDefined()
   expect(todos.getByText("Added Jan 2, 2027")).toBeDefined()
   expect(screen.getByText("1 todo")).toBeDefined()
@@ -143,21 +142,26 @@ test("filters by completion and goes back to the first page", async () => {
 test("sorts by title from A to Z, then reverses the order", async () => {
   const user = userEvent.setup()
   const item = todo()
-  const list = listTodos(() => ({ items: [item], total: 1 }))
+  const list = listTodos(() => ({ items: [item], total: 45 }))
   server.use(list.handler)
-  renderWithProviders(<TodosPage />)
+  renderWithProviders(<TodosPage />, { url: "/en/todos?page=2&order=desc" })
   await screen.findByRole("list", { name: "Todos" })
+  expect(list.last().get("page")).toBe("2")
+  expect(list.last().get("order")).toBe("desc")
 
   await user.click(screen.getByRole("combobox", { name: "Sort by" }))
   await user.click(await screen.findByRole("option", { name: "Title" }))
 
   await waitFor(() => expect(list.last().get("sort")).toBe("title"))
+  expect(list.last().get("page")).toBe("1")
   expect(list.last().get("order")).toBe("asc")
+  expect(window.location.search).toBe("?sort=title")
   expect(screen.getByRole("button", { name: /A to Z/ })).toBeDefined()
 
   await user.click(screen.getByRole("button", { name: /A to Z/ }))
 
   await waitFor(() => expect(list.last().get("order")).toBe("desc"))
+  expect(list.last().get("page")).toBe("1")
   expect(window.location.search).toBe("?sort=title&order=desc")
   expect(screen.getByRole("button", { name: /Z to A/ })).toBeDefined()
 })
