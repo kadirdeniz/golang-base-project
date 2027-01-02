@@ -197,7 +197,7 @@ e2e() {
 	local code=0
 	load
 	mkdir -p "$root/test/e2e/playwright-report" "$root/test/e2e/test-results"
-	trap 'e2e_compose down --volumes --remove-orphans' EXIT
+	trap 'e2e_compose down --volumes --remove-orphans || true' EXIT
 	trap 'exit 130' INT
 	trap 'exit 143' TERM
 
