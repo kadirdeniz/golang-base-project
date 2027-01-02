@@ -1,0 +1,17 @@
+{
+  "name": "e2e",
+  "private": true,
+  "packageManager": "pnpm@12.16.1",
+  "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "^26.6.12",
+    "prettier": "^3.10.3",
+    "typescript": "^5"
+  }
+}

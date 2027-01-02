@@ -1,28 +1,15 @@
-import { render, screen } from "@testing-library/react"
+import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { NextIntlClientProvider } from "next-intl"
-import { expect, test, vi } from "vitest"
+import { expect, test } from "vitest"
 
 import { CreateTodoForm } from "@/features/todos/components/create-todo-form"
+import { todo } from "@/testing/data-generators"
+import { http, server } from "@/testing/mocks/server"
+import { renderWithProviders } from "@/testing/test-utils"
 
-import messages from "../../../../messages/en.json"
-
-const mutate = vi.hoisted(() => vi.fn())
-
-vi.mock("@/features/todos/api/create-todo", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@/features/todos/api/create-todo")
-  >()),
-  useCreateTodo: () => ({ mutate, isPending: false }),
-}))
-
-test("rejects a blank title and submits a valid one", async () => {
+test("rejects a blank title without sending a request", async () => {
   const user = userEvent.setup()
-  render(
-    <NextIntlClientProvider locale="en" messages={messages}>
-      <CreateTodoForm />
-    </NextIntlClientProvider>,
-  )
+  renderWithProviders(<CreateTodoForm />)
   const title = screen.getByRole("textbox", { name: "New todo" })
 
   await user.type(title, "   ")
@@ -30,14 +17,70 @@ test("rejects a blank title and submits a valid one", async () => {
 
   expect(await screen.findByText("Enter a title.")).toBeDefined()
   expect(title.getAttribute("aria-invalid")).toBe("true")
-  expect(mutate).not.toHaveBeenCalled()
+})
 
-  await user.clear(title)
+test("sends the title and clears the field", async () => {
+  const user = userEvent.setup()
+  let body: unknown
+  server.use(
+    http.post("/todos", async ({ request, response }) => {
+      body = await request.json()
+      return response(201).json(todo({ title: "Buy milk" }))
+    }),
+  )
+  renderWithProviders(<CreateTodoForm />)
+  const title = screen.getByRole<HTMLInputElement>("textbox", {
+    name: "New todo",
+  })
+
   await user.type(title, "Buy milk")
   await user.click(screen.getByRole("button", { name: "Add" }))
 
-  expect(mutate).toHaveBeenCalledExactlyOnceWith(
-    { title: "Buy milk" },
-    expect.any(Object),
+  await waitFor(() => expect(title.value).toBe(""))
+  expect(body).toEqual({ title: "Buy milk" })
+})
+
+test("shows the API's 422 under the field", async () => {
+  const user = userEvent.setup()
+  server.use(
+    http.post("/todos", ({ response }) =>
+      response(422).json({
+        type: "/problems/validation-error",
+        title: "Validation failed",
+        status: 422,
+        requestId: "r1",
+        errors: [{ pointer: "#/title", code: "too_long" }],
+      }),
+    ),
   )
+  renderWithProviders(<CreateTodoForm />)
+
+  await user.type(screen.getByRole("textbox", { name: "New todo" }), "Buy milk")
+  await user.click(screen.getByRole("button", { name: "Add" }))
+
+  expect(
+    await screen.findByText("Keep the title to 200 characters or fewer."),
+  ).toBeDefined()
+})
+
+test("shows a toast when the request fails", async () => {
+  const user = userEvent.setup()
+  server.use(
+    http.post("/todos", ({ response }) =>
+      response(500).json({
+        type: "/problems/internal",
+        title: "Internal error",
+        status: 500,
+        requestId: "r2",
+      }),
+    ),
+  )
+  renderWithProviders(<CreateTodoForm />)
+
+  await user.type(screen.getByRole("textbox", { name: "New todo" }), "Buy milk")
+  await user.click(screen.getByRole("button", { name: "Add" }))
+
+  expect(
+    await screen.findByText("The todo could not be added. Try again."),
+  ).toBeDefined()
 })

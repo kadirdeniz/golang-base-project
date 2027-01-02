@@ -1,6 +1,6 @@
 # 0020. Web foundation
 
-Status: accepted, 2027-01-01; the theme provider wrapper and a darker light primary added with the todos screen, 2027-01-01; the contrast rule with new destructive and input tokens, `web/CLAUDE.md`, and `card` and `lib/utils.ts` removed after the branch review, 2027-01-02.
+Status: accepted, 2027-01-01; the theme provider wrapper and a darker light primary added with the todos screen, 2027-01-01; the contrast rule with new destructive and input tokens, `web/CLAUDE.md`, and `card` and `lib/utils.ts` removed after the branch review, 2027-01-02; the tests follow 0016's web rules, 2027-01-02.
 
 The Next.js web app in `web/`: its stack, structure, internationalisation, theme, palette and commands. How the web app talks to the Go API, and the todos screen, are in 0021.
 
@@ -76,14 +76,14 @@ web/
 
 ### Tests
 
-- Vitest with jsdom and Testing Library; tests sit next to the code as `*.test.ts(x)` (`messages/messages.test.ts` beside the messages). `src/testing/setup-tests.ts` unmounts rendered components after each test.
+- Vitest with jsdom and Testing Library; tests sit next to the code as `*.test.ts(x)` (`messages/messages.test.ts` beside the messages). The web follows the web rules of 0016. `src/testing/` holds the setup (it unmounts rendered components and resets the MSW handlers after each test), the MSW server, the data generators and `renderWithProviders`.
 - A component is rendered inside `NextIntlClientProvider` with the English messages. What it calls (`useTheme` from next-themes, `@/lib/i18n/navigation`) is replaced with `vi.mock`, and the test checks the options it offers and the call a choice makes, clicking through `@testing-library/user-event`.
 
 ### Commands
 
-- `make web-install`: `pnpm --dir web install --frozen-lockfile`.
+- `make web-install`: `pnpm --dir web install --frozen-lockfile`, and the same for `test/e2e` (0016).
 - `make web-dev`: `next dev` on the checkout's web port, `3000 + 10n` for slot `n`, through `scripts/env.sh run` (0015), which starts the checkout's environment if needed. `make urls` prints the address.
-- `make web-lint`: ESLint, `prettier --check .`, and `next typegen && tsc --noEmit` (the route types come from `next typegen`).
+- `make web-lint`: ESLint, `prettier --check .`, and `next typegen && tsc --noEmit` (the route types come from `next typegen`); it also checks the formatting and types of `test/e2e` (0016).
 - `make web-test`: `vitest run`.
 - `make web-build`: `next build`.
 - `pnpm --dir web format` applies Prettier.

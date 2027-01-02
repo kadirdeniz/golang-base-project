@@ -1,6 +1,6 @@
 # 0016. Tests
 
-Status: accepted, 2026-12-27; moved to testify with the test rules, 2026-12-30; shared test helpers moved under `test/`, 2026-12-30. The e2e part comes with the frontend.
+Status: accepted, 2026-12-27; moved to testify with the test rules, 2026-12-30; shared test helpers moved under `test/`, 2026-12-30. the web test rules, `src/testing/` and the e2e project, 2027-01-02.
 
 ## Decision
 
@@ -39,7 +39,12 @@ Tests use the standard `testing` package with testify (`require` and `mock`). Ev
 Around the rules:
 
 - Mocks: mockery v3 with the testify template, configured in `.mockery.yml`, generated into `test/mocks/` (never into package folders).
-- `test/` holds `mocks/`, `postgres/` (integration databases), `fibertest/` (sending a request to a Fiber app) and, with the frontend, `e2e/` (a standalone Playwright project driving the web UI; each test creates its own user; retries only in CI, once, with a trace).
+- `test/` holds `mocks/`, `postgres/` (integration databases), `fibertest/` (sending a request to a Fiber app) and, with the frontend, `e2e/` (a standalone Playwright project driving the web UI, run by `make test-e2e`, 0015).
+  - Layout: `package.json` with `@playwright/test` pinned exactly to the runner image's version, its own lockfile, `playwright.config.ts`, `global-setup.ts` (waits up to 60 s for `/api/v1/todos` to answer 200), `tests/*.spec.ts` and a `Dockerfile` on the pinned Playwright image.
+  - Tests find elements by role and an exact accessible name, written in the test in a table per locale (`en`, `tr`), not read from `web/messages`; the flow runs once per locale. They create their own data with unique titles and look only at it. One Chromium project, `fullyParallel`, `forbidOnly` in CI.
+  - On a Linux host the runner (root) writes root-owned `playwright-report` and `test-results` folders.
+  - Prettier: the web's settings without the Tailwind plugin and its options (`semi: false` only), because `test/e2e` has no Tailwind; `make web-lint` checks its formatting and types.
+  - Retries only in CI, once; traces are `retain-on-failure`; the HTML report and the traces are bind-mounted to `test/e2e/playwright-report` and `test/e2e/test-results` (gitignored), so they stay on the host after a failure.
 - Commands: `make test-unit` (`go test -race ./...`, no tag), `make test-integration` (`go test -race -tags integration` on the packages whose test files carry the tag; finds Docker through the Docker CLI context), `make test` (both). One integration package outside make: `DOCKER_HOST=$(docker context inspect --format '{{.Endpoints.docker.Host}}') go test -race -tags integration <package path>`.
 - When CI exists: unit and integration on every pull request, e2e on pull requests to `dev`.
 
@@ -52,6 +57,19 @@ Around the rules:
 - Floats are compared with `require.InDelta(t, want, got, 0)`, because testifylint rejects `require.Equal` on floats.
 - Linters enforce the rules a linter can check: testifylint, paralleltest, tparallel, usetesting, testpackage, thelper, and forbidigo in `_test.go` files (no `assert`, no `.Maybe()`, no `time.Sleep`).
 
+### Web
+
+The web app's tests (`web/`, 0020, 0021) follow these rules.
+
+1. **Three kinds:** unit (pure functions, shared components), integration (a feature screen with only HTTP faked) and e2e (critical flows on the real system). Integration is the main kind.
+2. **Placement:** unit and integration tests sit beside the code as `*.test.ts(x)`; e2e tests are in `test/e2e/tests/*.spec.ts`; shared test code is in `web/src/testing/`.
+3. **What a test sees:** queries by role, label or text, as a user finds things; interaction through `@testing-library/user-event`; no snapshot tests.
+4. **Fakes:** HTTP only through MSW handlers typed from the OpenAPI (`openapi-msw` on the generated `paths`); an unhandled request fails the test (the setup records `request:unhandled` events and checks them after each test, because the app would turn a rejected fetch into an error state); our own modules are never `vi.mock`ed; third-party boundaries jsdom lacks (`next/navigation`, `next-themes`, the next-intl navigation) may be replaced; the one `vi.mock` is the locale switcher's unit test, which replaces our `@/lib/i18n/navigation` (next-intl's navigation).
+5. **Independence:** each test renders with a new `QueryClient` and declares its own handlers with `server.use(...)`; e2e tests create their own data and look only at it.
+6. **Names:** `test("...")` starts with a verb in lower case and states the behaviour (`"shows a toast when the delete fails"`).
+
+`web/src/testing/` holds `setup-tests.ts` (starts the MSW server with `onUnhandledFrame: "error"`, fails a test that made an unhandled request, resets its handlers after each test, stubs `window.scrollTo` (jsdom lacks it), replaces `useSearchParams` of `next/navigation` with one that follows `window.location`, and lets openapi-fetch's relative base URL resolve under Node's fetch), `mocks/server.ts` (the server with no default handlers, and the typed `http`), `data-generators.ts` (`todo(overrides)`), `navigation.ts` and `test-utils.tsx` (`renderWithProviders(ui, { locale, url })`). Vitest runs with `TZ=UTC`. The command is `make web-test`.
+
 ## Why
 
 - The owner does not want Ginkgo and Gomega, and set three requirements: tests run as fast and as easily as possible; code is tested as units, with mocks set up correctly; tests are independent of each other and run in parallel. Rules 1–3 state them, and the other rules serve them.
@@ -62,4 +80,4 @@ Around the rules:
 
 ## Where it lives
 
-- The `*_test.go` files next to the code, `test/postgres/postgres.go`, `test/fibertest/fibertest.go`, `.mockery.yml`, `.golangci.yml` (the test linters, `run.build-tags`), `Makefile` (`test-unit`, `test-integration`), `.claude/rules/tests.md`.
+- The `*_test.go` files next to the code, `test/postgres/postgres.go`, `test/fibertest/fibertest.go`, `.mockery.yml`, `.golangci.yml` (the test linters, `run.build-tags`), `Makefile` (`test-unit`, `test-integration`, `test-e2e`, `web-test`), `web/src/testing/`, `test/e2e/`, `.claude/rules/tests.md`.

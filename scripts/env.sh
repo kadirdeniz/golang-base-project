@@ -15,11 +15,16 @@ else
 fi
 
 project="$(printf '%s' "$prefix-$name" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_-' '-')"
+e2e_project="e2e-$project"
 slots="$common/env-slots"
 max=9
 
 compose() {
 	docker compose -p "$project" --env-file "$root/.env.development" -f "$root/deployments/compose.yaml" "$@"
+}
+
+e2e_compose() {
+	docker compose -p "$e2e_project" --env-file "$root/.env.development" -f "$root/deployments/compose.e2e.yaml" "$@"
 }
 
 set_ports() {
@@ -188,6 +193,24 @@ down() {
 	fi
 }
 
+e2e() {
+	local code=0
+	load
+	mkdir -p "$root/test/e2e/playwright-report" "$root/test/e2e/test-results"
+	trap 'e2e_compose down --volumes --remove-orphans' EXIT
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
+
+	e2e_compose build || code=$?
+	if [ "$code" -eq 0 ]; then
+		e2e_compose run --rm e2e || code=$?
+		if [ "$code" -ne 0 ]; then
+			e2e_compose logs --no-color --tail 200 migrate api web >&2 || true
+		fi
+	fi
+	exit "$code"
+}
+
 list() {
 	local file slot checkout
 	printf '%-6s%-48s%-10s%-6s%-6s%s\n' SLOT PROJECT POSTGRES API WEB CHECKOUT
@@ -230,7 +253,7 @@ run() {
 }
 
 usage() {
-	echo "Usage: scripts/env.sh <up | down | urls | logs [service] | ls | prune | run <command...>>" >&2
+	echo "Usage: scripts/env.sh <up | down | urls | logs [service] | e2e | ls | prune | run <command...>>" >&2
 	exit 2
 }
 
@@ -247,6 +270,7 @@ logs)
 	load
 	compose logs --tail 200 "$@"
 	;;
+e2e) e2e ;;
 ls) list ;;
 prune) prune ;;
 run)

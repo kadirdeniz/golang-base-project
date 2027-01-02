@@ -1,6 +1,6 @@
 # 0021. Web data access
 
-Status: accepted, 2027-01-01; after the branch review, 2027-01-02: the list state kept on a locale switch, body-less error answers, modified clicks on page links, an emptied page, and the simpler 422 mapping.
+Status: accepted, 2027-01-01; after the branch review, 2027-01-02: the list state kept on a locale switch, body-less error answers, modified clicks on page links, an emptied page, and the simpler 422 mapping; the form test moved from `vi.mock` to MSW, 2027-01-02.
 
 How the web app (0020) reaches the Go API, types its answers, reads and writes data, and turns API errors into form errors and toasts. The todos screen is the example of every piece.
 
@@ -50,8 +50,9 @@ How the web app (0020) reaches the Go API, types its answers, reads and writes d
 
 ### Tests
 
-- Vitest next to the code (0020): `lib/api-client.test.ts` (the 422 function), `features/todos/utils/todos-query.test.ts` (defaults, fallbacks, the order per sort), `components/locale-switcher.test.tsx` (the search params kept on a locale switch), and `features/todos/components/create-todo-form.test.tsx`. The form test replaces `useCreateTodo` with `vi.mock` and keeps the rest of the module through `importOriginal`, so it uses the real schema. It checks the client validation message and the submitted value.
-- No MSW and no browser e2e yet. The Playwright e2e comes with its own slice (0015, 0016).
+- Vitest next to the code (0020): `lib/api-client.test.ts` (the 422 function), `features/todos/utils/todos-query.test.ts` (defaults, fallbacks, the order per sort), `components/locale-switcher.test.tsx` (the search params kept on a locale switch), and `features/todos/components/create-todo-form.test.tsx`. The form test renders the real form, hook, schema and client through `renderWithProviders`, and declares the API's answers with MSW handlers (0016): it checks the client validation message, the request body the form sends, the field error of a 422 and the toast of another error. No module of ours is `vi.mock`ed.
+- The todos screen is tested through the page: `app/[locale]/todos/page.test.tsx` renders `TodosPage`, which renders in jsdom, so the test covers the composition of the form, the toolbar and the list as the user gets it. One test per flow, with handlers typed from the OpenAPI through openapi-msw.
+- The Playwright e2e is `test/e2e` (0015, 0016).
 
 ## Why
 

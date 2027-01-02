@@ -37,3 +37,6 @@ go.work.sum
 /tmp/
 /.claude/settings.local.json
 /.claude/worktrees/
+test/e2e/node_modules/
+test/e2e/playwright-report/
+test/e2e/test-results/
