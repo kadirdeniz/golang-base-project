@@ -1,6 +1,6 @@
-# 0013. Application scope
+# 0002. Application scope
 
-Status: accepted, 2026-12-27; order of work changed, 2026-12-31: the web app comes after the todo API, before authentication; the web app built from briefs, 2027-01-01.
+Status: accepted, 2026-12-27; order of work changed, 2026-12-31: the web app comes after the todo API, before authentication; the web app built from briefs, 2027-01-01; renumbered, 2027-01-02.
 
 ## Decision
 
@@ -11,11 +11,11 @@ Status: accepted, 2026-12-27; order of work changed, 2026-12-31: the web app com
   - a queue and a worker are revisited later; no file storage.
 - The backend is built in slices, each with its own spec and plan:
   1. `POST /api/v1/todos` with the whole foundation (done);
-  2. the rest of the todo API: list with pagination, get, update, delete (done; its contract is 0019);
+  2. the rest of the todo API: list with pagination, get, update, delete (done; its contract is in http-api.md);
   3. authentication and ownership;
   4. email verification.
 - The order of work: slices 1 and 2, then the web app (Next.js) on that API, then slices 3 and 4.
-- The web foundation (0020) and the todos screen (0021) were built directly from owner-approved briefs, without a spec and a plan: "build it directly, we fix it on the running screen" (owner, 2027-01-01).
+- The web foundation (web.md) and the todos screen (web-data.md) were built directly from owner-approved briefs, without a spec and a plan: "build it directly, we fix it on the running screen" (owner, 2027-01-01).
 - The impeccable design pass and an SEO reviewer agent come with the public pages. SEO is proven on public static pages (landing, sitemap, robots, canonical, `noindex` on the app's own pages), not on user data.
 
 ## Why
