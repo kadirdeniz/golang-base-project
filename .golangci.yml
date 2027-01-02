@@ -29,13 +29,13 @@ linters:
       forbid:
         - pattern: '^assert\.'
           pkg: '^github\.com/stretchr/testify/assert$'
-          msg: 'use require, see decision 0016'
+          msg: 'use require, see tests.md'
         - pattern: '^mock\.Call\.Maybe$'
           pkg: '^github\.com/stretchr/testify/mock$'
-          msg: 'every expectation ends in Once or Times, see decision 0016'
+          msg: 'every expectation ends in Once or Times, see tests.md'
         - pattern: '^time\.Sleep$'
           pkg: '^time$'
-          msg: 'wait on a condition, not on time, see decision 0016'
+          msg: 'wait on a condition, not on time, see tests.md'
       analyze-types: true
     revive:
       enable-default-rules: true
