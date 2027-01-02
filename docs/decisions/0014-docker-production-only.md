@@ -16,7 +16,11 @@ Status: accepted, 2026-12-27.
 - Only the files the build needs enter the context: an allowlist in `Dockerfile.dockerignore`, without test files.
 - `make build` builds both images and tags them `<module>-api:<git describe>` and `<module>-web:<git describe>`, falling back to `dev`; the web build gets `API_ORIGIN` from the Makefile.
 - Development never runs in a container: no development targets, no source bind mounts, no air in Docker (0015).
-- Migrations are never run at API startup; production runs them as a separate one-shot step, defined with the deployment.
+- Migrations are never run at API startup; they run as a separate one-shot step before the new API starts.
+  - The step is the image `ghcr.io/kukymbr/goose-docker:3.28.0`, pinned by digest, with `internal/adapters/database/migrations` mounted read-only at `/migrations` and `GOOSE_DRIVER` and `GOOSE_DBSTRING` set. It runs `up` and exits.
+  - The e2e run, the pipeline and production run it the same way (0015).
+  - Its goose is 3.28 while `go.mod` has 3.30.2; plain SQL migrations read the same in both.
+  - The owner's call: no migration image of our own.
 
 ## Why
 

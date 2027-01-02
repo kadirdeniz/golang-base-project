@@ -1,4 +1,4 @@
-.PHONY: help build env-up env-down urls dev migrate migration generate lint fmt test test-unit test-integration web-install web-dev web-lint web-test web-build
+.PHONY: help build env-up env-down urls dev migrate migration generate lint fmt test test-unit test-integration test-e2e web-install web-dev web-lint web-test web-build
 
 GOLANGCI_LINT_VERSION = v2.15.0
 GOLANGCI_LINT = bin/golangci-lint-$(GOLANGCI_LINT_VERSION)/golangci-lint
@@ -63,16 +63,22 @@ test-integration: export DOCKER_HOST ?= $(shell docker context inspect --format 
 test-integration: ## Run the integration tests in throwaway PostgreSQL containers
 	go test -race -tags integration $(INTEGRATION_PACKAGES)
 
-web-install: ## Install the web app's dependencies from the lockfile
+test-e2e: ## Run the e2e tests against the production images
+	scripts/env.sh e2e
+
+web-install: ## Install the web and e2e dependencies from the lockfiles
 	pnpm --dir web install --frozen-lockfile
+	pnpm --dir test/e2e install --frozen-lockfile
 
 web-dev: ## Run the web app with hot reload on this checkout's web port
 	scripts/env.sh run sh -c 'API_ORIGIN="http://localhost:$$API_PORT" pnpm --dir web dev --port "$$WEB_PORT"'
 
-web-lint: ## Lint, check the formatting and type-check the web app
+web-lint: ## Lint, check the formatting and type-check the web app and the e2e project
 	pnpm --dir web lint
 	pnpm --dir web format:check
 	pnpm --dir web typecheck
+	pnpm --dir test/e2e format:check
+	pnpm --dir test/e2e typecheck
 
 web-test: ## Run the web app's tests
 	pnpm --dir web test

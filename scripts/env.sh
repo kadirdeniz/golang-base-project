@@ -188,6 +188,23 @@ down() {
 	fi
 }
 
+e2e() {
+	local code=0
+	local e2e_project="$project-e2e"
+	load
+	mkdir -p "$root/test/e2e/playwright-report" "$root/test/e2e/test-results"
+	e2e_compose() {
+		docker compose -p "$e2e_project" --env-file "$root/.env.development" -f "$root/deployments/compose.e2e.yaml" "$@"
+	}
+
+	e2e_compose build || code=$?
+	if [ "$code" -eq 0 ]; then
+		e2e_compose run --rm e2e || code=$?
+	fi
+	e2e_compose down --volumes --remove-orphans
+	exit "$code"
+}
+
 list() {
 	local file slot checkout
 	printf '%-6s%-48s%-10s%-6s%-6s%s\n' SLOT PROJECT POSTGRES API WEB CHECKOUT
@@ -230,7 +247,7 @@ run() {
 }
 
 usage() {
-	echo "Usage: scripts/env.sh <up | down | urls | logs [service] | ls | prune | run <command...>>" >&2
+	echo "Usage: scripts/env.sh <up | down | urls | logs [service] | e2e | ls | prune | run <command...>>" >&2
 	exit 2
 }
 
@@ -247,6 +264,7 @@ logs)
 	load
 	compose logs --tail 200 "$@"
 	;;
+e2e) e2e ;;
 ls) list ;;
 prune) prune ;;
 run)

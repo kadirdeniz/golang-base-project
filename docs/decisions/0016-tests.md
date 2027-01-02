@@ -39,7 +39,10 @@ Tests use the standard `testing` package with testify (`require` and `mock`). Ev
 Around the rules:
 
 - Mocks: mockery v3 with the testify template, configured in `.mockery.yml`, generated into `test/mocks/` (never into package folders).
-- `test/` holds `mocks/`, `postgres/` (integration databases), `fibertest/` (sending a request to a Fiber app) and, with the frontend, `e2e/` (a standalone Playwright project driving the web UI; each test creates its own user; retries only in CI, once, with a trace).
+- `test/` holds `mocks/`, `postgres/` (integration databases), `fibertest/` (sending a request to a Fiber app) and, with the frontend, `e2e/` (a standalone Playwright project driving the web UI, run by `make test-e2e`, 0015).
+  - Layout: `package.json` with `@playwright/test` pinned exactly to the runner image's version, its own lockfile, `playwright.config.ts`, `global-setup.ts` (waits up to 60 s for `/api/v1/todos` to answer 200), `tests/*.spec.ts` and a `Dockerfile` on the pinned Playwright image.
+  - Tests find elements by role and the accessible name of the English locale (the locale a test opens), create their own data with unique titles and look only at it. One Chromium project, `fullyParallel`.
+  - Retries only in CI, once; traces are `retain-on-failure`; the HTML report and the traces are bind-mounted to `test/e2e/playwright-report` and `test/e2e/test-results` (gitignored), so they stay on the host after a failure.
 - Commands: `make test-unit` (`go test -race ./...`, no tag), `make test-integration` (`go test -race -tags integration` on the packages whose test files carry the tag; finds Docker through the Docker CLI context), `make test` (both). One integration package outside make: `DOCKER_HOST=$(docker context inspect --format '{{.Endpoints.docker.Host}}') go test -race -tags integration <package path>`.
 - When CI exists: unit and integration on every pull request, e2e on pull requests to `dev`.
 

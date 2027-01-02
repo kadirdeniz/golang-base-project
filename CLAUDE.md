@@ -24,8 +24,8 @@ This repository is a reference project: a deliberately small todo app (Go API, P
 - Environment: `make env-up`, `make urls`, `make env-down`; `scripts/env.sh ls` and `scripts/env.sh prune` (0015).
 - Run: `make dev` (API under air), `make migrate`, `make migration name=<verb>_<table>`.
 - Generate: `make generate` (OpenAPI, Wire, mocks, the web's API types; it runs `make web-install` first); never edit generated files.
-- Check: `make fmt`, `make lint`, `make test-unit`, `make test-integration`, `make test`, `make build` (both images).
-- Done means `make fmt`, `make lint`, `make test` and `make build` pass, `make generate` leaves `git status` clean, govulncheck finds nothing, an API change is smoke-tested with `make dev`, and every new decision is recorded (0001, 0017).
+- Check: `make fmt`, `make lint`, `make test-unit`, `make test-integration`, `make test`, `make build` (both images), `make test-e2e` (the production images in their own Compose project, 0015).
+- Done means `make fmt`, `make lint`, `make test` and `make build` pass, `make generate` leaves `git status` clean, govulncheck finds nothing, an API change is smoke-tested with `make dev`, a change to the API or the web also passes `make test-e2e`, and every new decision is recorded (0001, 0017).
 - Web: `make web-install`, `make web-dev` (the checkout's web port), `make web-lint`, `make web-test`, `make web-build`; `pnpm --dir web format` applies Prettier. A web change is done when `make web-lint`, `make web-test` and `make web-build` pass and both themes and both locales have been looked at with `make web-dev` (0020).
 
 ## Decisions

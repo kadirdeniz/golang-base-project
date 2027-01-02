@@ -1,0 +1,57 @@
+services:
+  postgres:
+    extends:
+      file: compose.yaml
+      service: postgres
+    ports: !reset []
+    volumes: !reset []
+
+  migrate:
+    image: ghcr.io/kukymbr/goose-docker:3.28.0@sha256:0c6fdb39d4975746127dbfd4b3f4683acf93df987b30b980f877bdac5c6ea1b5
+    environment:
+      GOOSE_DRIVER: postgres
+      GOOSE_DBSTRING: postgres://${DB_USER}:${DB_PASSWORD}@postgres:5432/${DB_NAME}?sslmode=disable
+    volumes:
+      - ../internal/adapters/database/migrations:/migrations:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    build:
+      context: ..
+      dockerfile: build/package/api/Dockerfile
+    env_file: ../.env.development
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      LOG_FORMAT: json
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    build:
+      context: ..
+      dockerfile: build/package/web/Dockerfile
+      args:
+        API_ORIGIN: http://api:8080
+    networks:
+      default:
+        aliases:
+          - frontend
+    depends_on:
+      - api
+
+  e2e:
+    build:
+      context: ../test/e2e
+    environment:
+      BASE_URL: http://frontend:3000
+      CI: ${CI:-}
+    ipc: host
+    volumes:
+      - ../test/e2e/playwright-report:/e2e/playwright-report
+      - ../test/e2e/test-results:/e2e/test-results
+    depends_on:
+      - web
