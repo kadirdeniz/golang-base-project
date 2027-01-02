@@ -13,7 +13,7 @@ paths:
 - Use ESLint 10 flat configuration (`eslint-config-next` core-web-vitals and typescript, `eslint-plugin-check-file`), Prettier 3 with `prettier-plugin-tailwindcss` (`semi: false`, the style shadcn generates), and Vitest 5 with jsdom and Testing Library (`react`, `dom`, `user-event`).
 - Add a dependency at its latest release with pnpm's default caret range. Commit `pnpm-lock.yaml` and install with `--frozen-lockfile`.
 - List every dependency build script in `pnpm-workspace.yaml`'s `allowBuilds` as `false`: pnpm 12 stops on one that is not listed, and the prebuilt binaries are used.
-- Write no comments in code or configuration, except what a tool needs.
+- Write no comments, except what a tool needs (see workflow.md).
 - Use no Next.js API routes and no business logic in Next.js. Data access is in web-data.md.
 
 ## Setup commands
@@ -97,7 +97,7 @@ web/
 - `pnpm --dir web format` applies Prettier.
 - Leave generated and framework files alone: `src/components/ui/` (shadcn), `src/types/api.ts` (openapi-typescript), `pnpm-lock.yaml`, `pnpm-workspace.yaml` (all left out of Prettier), and `next-env.d.ts` and `.next/` (Next, gitignored in `web/.gitignore`).
 - Commit `web/AGENTS.md`: `next dev` rewrites it on every run, so committing it keeps the tree clean. `web/CLAUDE.md` holds `@AGENTS.md`, so Claude Code reads those rules when it works in `web/`.
-- A web change is done when `make web-lint`, `make web-test` and `make web-build` pass, and both themes and both locales have been looked at with `make web-dev`.
+- A web change meets the done gate in CLAUDE.md.
 
 ## Why
 

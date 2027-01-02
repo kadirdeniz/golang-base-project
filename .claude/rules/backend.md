@@ -55,7 +55,8 @@ paths:
 
 ## Code style
 
-- Write no comments in code or configuration, except what a tool needs: `//go:build`, `//go:embed`, swag annotations, the Wire build tag, the Makefile's `## ` help lines, a shebang.
+- Write no comments, except what a tool needs (see workflow.md).
+- Write and change tests by tests.md.
 - Write code that is used three times or fewer inline instead of extracting it.
 - Order imports as standard library, third party, then this module.
 - Write log messages in sentence case and log keys in camelCase.

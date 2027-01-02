@@ -10,7 +10,7 @@ Status: accepted, 2026-12-27; reduced to this repository's own purpose, 2027-01-
 
 ## Why
 
-Two earlier attempts at this idea stalled half-way. Claude's memory is local to one machine and one directory, so it never reaches a copied project; only files in the repository do.
+Two earlier attempts at this idea stalled half-way. Why a decision has to be written into the repository is in `.claude/rules/workflow.md` (Why).
 
 ## Where it lives
 

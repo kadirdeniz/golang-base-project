@@ -6,6 +6,7 @@ paths:
   - "build/**"
   - ".env*"
   - ".air.toml"
+  - "go.mod"
 ---
 
 ## Toolchain
@@ -14,7 +15,7 @@ paths:
 - Run wire, swag, goose and air through the go.mod `tool` directive (`go tool <name>`).
 - Install golangci-lint v2.15.0 and mockery v3.9.1 as pinned binaries under `bin/`, installed by the Makefile.
 - Commit the generated files: `api/` (swag), `cmd/api/wire_gen.go` (Wire), `test/mocks/` (mockery) and `web/src/types/api.ts` (openapi-typescript from `api/swagger.json`). Never edit them; run `make generate`, which must leave no diff. It runs `make web-install` first.
-- Open: one install path for all tools (`go tool` for mockery, govulncheck and lefthook, a binary only for golangci-lint). Wire is archived upstream and swag v2 is still a release candidate; both are kept for now.
+- One install path for all tools (`go tool` for mockery, govulncheck and lefthook, a binary only for golangci-lint) is a later step (see CLAUDE.md). Wire is archived upstream and swag v2 is still a release candidate; both are kept for now.
 
 ## Gate commands
 
@@ -22,7 +23,7 @@ paths:
 - `make lint` checks Wire (`wire diff`) and runs golangci-lint, integration files included.
 - `make test` runs the unit and the integration tests; `make test-unit` and `make test-integration` run each alone.
 - `make build` builds the production images.
-- `make test-e2e` runs the e2e tests against the production images. Run it for a change to the API or the web.
+- `make test-e2e` runs the e2e tests against the production images.
 - `make generate` must leave `git status` clean.
 - Run `go run golang.org/x/vuln/cmd/govulncheck@latest ./...`; it must find nothing.
 - Smoke-test an API change against the running API: `make migrate`, `make dev` in the background, the new endpoint's success and one failure with `curl` against the address `make urls` prints, then stop air.
@@ -73,7 +74,7 @@ paths:
 - `deployments/compose.e2e.yaml` has postgres (extended from `compose.yaml`, without its host port and its named volume), a one-shot `migrate`, the API and web production images and a Playwright runner. No service publishes a port.
 - The steps are `compose build` and `compose run --rm e2e`; the script exits with the `run` code. Do not use `up --exit-code-from e2e`: it stops the whole run when the one-shot `migrate` exits.
 - An `EXIT` trap runs `compose down --volumes --remove-orphans`, and `INT` and `TERM` exit, so Ctrl-C cleans up too. The `down` ends in `|| true`: a failing cleanup must not replace the tests' exit code.
-- When the build or the run fails, the last 200 log lines of `migrate`, `api` and `web` go to stderr before the teardown.
+- When the run fails, the last 200 log lines of `migrate`, `api` and `web` go to stderr before the teardown.
 - The API gets `DB_USER`, `DB_PASSWORD` and `DB_NAME` from the shell, like postgres and `migrate`, so the three see the same values.
 - The images (`e2e-<env.sh project>-{api,web,e2e}`) stay after a run, for the layer cache; neither `down` nor `prune` removes them. Remove them with `docker image rm` or `docker image prune`.
 - The runner reaches the web at `http://frontend:3000`, a network alias of the `web` service. Keep the alias: Chromium answers `ERR_SSL_PROTOCOL_ERROR` to plain HTTP for the host `web`, while a neutral alias works. The cause is not established.

@@ -55,6 +55,7 @@ paths:
 
 ## Lists
 
+- The todo endpoints are the example. `page`, `limit` and the response shape hold for every list; the `sort` values, their default orders and the filters are per resource.
 - Take these query parameters, bound by Fiber into a struct with typed members and `validate` tags (`c.Bind().WithoutAutoHandling().Query(&q)`, which runs the app's validator). Apply the defaults in the handler after binding.
 
   | Parameter | Values | Default |
@@ -88,9 +89,11 @@ paths:
 - Fiber's binder and the validator are used as they are. Rejecting unknown, empty and repeated parameters would need a layer of our own that is more code than it is worth.
 - The bound on `page` keeps `(page - 1) * limit` well inside the `int` range.
 - Response members are required in the OpenAPI so the generated web types have no optional members to check.
+- `binding:"required"` rather than `validate:"required"` on response members: swag v2 rc6 reads both tags for `required` (`IsRequired` in `field_parserv3.go`). Nothing in the application reads `binding`: Fiber validates with `validate` through the app's validator. So the tag cannot change validation, and it does not claim a rule a response never runs (`validate:"required"` would reject a `false` `completed`).
 
 ## Where it lives
 
 - `internal/adapters/http/server.go`, `internal/adapters/http/middleware/requirejson.go`, `internal/adapters/http/problem/problem.go`, `internal/adapters/http/validation/validation.go`, `internal/core/ports/todo.go` (`ErrNotFound`).
 - `internal/adapters/http/todo/` (`dto.go`, `handler.go`): the example of bodies, lists and single resources.
-- Planned: the OpenAPI 3.1 null form `type: [T, "null"]` once swag can write it; ETag and `If-Match` for lost updates.
+- Planned: the OpenAPI 3.1 null form `type: [T, "null"]` once swag can write it.
+- Open topic (see CLAUDE.md): ETag and `If-Match` for lost updates.

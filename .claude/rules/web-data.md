@@ -68,7 +68,6 @@ paths:
 
 - The web origin forwards to the API, so the browser sees one origin: no CORS, and later no cross-site cookies for auth. The libraries are used directly, with no layer of their own.
 - The types come from the OpenAPI the Go API already publishes, so a change to a DTO shows up as a type error in the web app after `make generate`.
-- `binding:"required"` rather than `validate:"required"`: swag v2 rc6 reads both tags for `required` (`IsRequired` in `field_parserv3.go`). Nothing in the application reads `binding`: Fiber validates with `validate` through the app's validator. So the tag cannot change validation, and it does not claim a rule a response never runs (`validate:"required"` would reject a `false` `completed`).
 - `openapi-fetch` answers `{ data, error, response }` instead of throwing. Checking `error` at each call narrows `data` to the success type; a middleware that throws would not, and every caller would have to assert it.
 - Optimistic completion through the mutation's variables is TanStack Query's simpler form when one place shows the pending value: no cache writes and no rollback code.
 - `pushState` for the list state: the list is fetched in the browser, so a server round trip per filter change would only add latency. Next.js documents `pushState` for search params such as a sort.

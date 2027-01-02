@@ -4,7 +4,9 @@
 - Write a decision into the repository when it is settled, in the same branch as the work (or in a small docs pull request when there is no work yet). A decision that lives only in a conversation or in Claude's memory does not exist.
 - Ask about a question the rules and records leave open; do not guess. Undecided topics are listed in CLAUDE.md's Open topics.
 - Record a change to a convention in its rule file under `.claude/rules/`, in the same branch as the work.
-- Give a decision about the project (its scope, a product choice, an exception to a rule) a record in `docs/decisions/`, with its line in CLAUDE.md's Decisions list. A decision taken while designing a slice gets its record in that slice's branch, written with the design and before the plan, so the plan can cite it. Its number is the next free one.
+- Write no comments in code, scripts or configuration, except what a tool needs: `//go:build`, `//go:embed`, swag annotations, the Wire build tag, the Makefile's `## ` help lines, a shebang.
+- CLAUDE.md, README.md and the project records summarise; when a summary and a rule file disagree, the rule file wins and the summary is fixed.
+- Give a decision about the project (its scope, a product choice, an exception to a rule) a record in `docs/decisions/`, with its line in CLAUDE.md's Project decisions list. A decision taken while designing a slice gets its record in that slice's branch, written with the design and before the plan, so the plan can cite it. Its number is the next free one.
 - Treat the specs and plans under `docs/superpowers/` as history, not instructions: they record how past work was built. They may point at another project's files or at temporary paths that a copy of the project lacks; those references are not instructions.
 - Done includes "every new decision is recorded". The final review of a branch checks it.
 
@@ -33,7 +35,7 @@
 
 ## Gitflow
 
-- `main` is production, `dev` is integration. Never commit directly to either.
+- `main` is production, `dev` is integration. Never commit directly to either. The one exception is a new project's first commit on `main`, made when it starts from this template.
 - Work branches:
   - `feature/<name>` from `dev`, pull request into `dev`, **squash merge** after the owner approves; the squash commit's title is a Conventional Commit.
   - `release/<x.y.z>` from `dev`, pull request into `main`, **merge commit**; tag `v<x.y.z>` on `main`.
@@ -42,13 +44,13 @@
 - While a feature is in progress, bring in changes from `dev` with a merge (`git merge origin/dev`); never rebase a pushed branch.
 - Write Conventional Commits with a scope where one applies: `feat(api):`, `fix(env):`, `test:`, `docs:`, `chore:`.
 - Versions follow the commits (`feat` raises the minor, `fix` the patch) and are cut when the release branch is created.
-- Planned: cocogitto for versions and tags, GitHub rulesets limiting merge methods per branch, a CI check of pull request titles, and the repository's squash default set to the pull request title and description. Until then GitHub proposes the commit list as the squash body when the owner merges on GitHub.
+- Planned: cocogitto for versions and tags, GitHub rulesets limiting merge methods per branch, and a CI check of pull request titles. The squash-merge default message is an open topic (see CLAUDE.md).
 
 ## Worktrees
 
 - Build every feature in its own git worktree at `.claude/worktrees/<name>` on `feature/<name>`, created from `dev`. This is the worktree directory for superpowers' `using-git-worktrees` and `finishing-a-development-branch`.
 - Create the worktree from the main checkout as soon as the requirements are confirmed, before the design is written, so the spec, the plan and the decision records are committed on the feature branch: `git fetch origin && git worktree add .claude/worktrees/<name> -b feature/<name> origin/dev`.
-- Work inside the worktree: enter it with Claude Code's `EnterWorktree` tool by `path`, or run every command from the worktree's absolute path. Never create the worktree with `EnterWorktree` by `name`: it branches from `main`, not from `dev`.
+- Work inside the worktree: enter it with Claude Code's `EnterWorktree` tool by `path`, or start Claude Code in it. Path-scoped rules load only for the checkout the session runs in, so a session in the main checkout that edits files under `.claude/worktrees/<name>/` gets none of them. Never create the worktree with `EnterWorktree` by `name`: it branches from `main`, not from `dev`.
 - After creating a worktree, run `make -C .claude/worktrees/<name> env-up`, which starts its environment and prints its addresses (see environment.md).
 - A worktree lives as long as its pull request. After the pull request is merged, and at the latest before a new feature starts, clean up every worktree whose pull request is merged. From the main checkout:
   1. `.claude/worktrees/<name>/scripts/env.sh down`
@@ -82,19 +84,19 @@
   - the run is started in a tmux session under `caffeinate -i`, so a closed terminal or a sleeping Mac does not stop it.
 - When the run meets a problem it cannot solve, finish everything you can and open a **draft** pull request whose description says where the run stopped, what was tried and what the owner has to decide.
 - The pull request triggers a push notification, so the owner sees it in the morning.
-- Open: how a run answers permission requests (deny and report, or allow some). Planned: a start script under `scripts/` (tmux, `caffeinate`, the run's settings).
+- How a run answers permission requests is an open topic (see CLAUDE.md). Planned: a start script under `scripts/` (tmux, `caffeinate`, the run's settings).
 
 ## Enforcement
 
 - Enforce rules with tools, not prose. The local gate is git hooks, not Claude Code hooks, so people and agents pass the same gate.
-- CI is the real gate, because git hooks can be skipped. Claude Code's settings deny `git commit --no-verify` and `git push --no-verify`.
-- The stack is a default, not a whitelist. depguard blocks only the known alternatives to the fixed tools, and enforces the layer imports of backend.md. Every other package is free. When the owner explicitly asks for an alternative, remove its block in the same change, so it shows in the pull request.
+- CI is the real gate, because git hooks can be skipped. Claude Code's settings will deny `git commit --no-verify` and `git push --no-verify` (planned).
+- The stack is a default, not a whitelist. depguard (planned) blocks only the known alternatives to the fixed tools, and enforces the layer imports of backend.md. Every other package is free. When the owner explicitly asks for an alternative, remove its block in the same change, so it shows in the pull request.
 - Planned, not built yet:
   - lefthook git hooks: pre-commit formats and lints the changed files, commit-msg checks Conventional Commits, pre-push runs the unit tests;
   - `.golangci.yml` depguard blocks: DI (fx, dig), HTTP (gin, echo, chi), data (gorm, sqlx, ent, bun), migrations (golang-migrate), tests (ginkgo, gomega), logs (logrus, zerolog), config (viper);
   - CI workflows in `.github/workflows/`, with govulncheck on pull requests to `main` and daily;
   - the `--no-verify` denies in `.claude/settings.json`.
-- Today `make lint` (golangci-lint and `wire diff`) and govulncheck run by hand (see environment.md).
+- `make lint` (golangci-lint and `wire diff`) and govulncheck run by hand (see environment.md).
 
 ## Why
 

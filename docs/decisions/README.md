@@ -7,7 +7,7 @@ Conventions are not recorded here. They live in `.claude/rules/`, and a change t
 ## Adding or changing a decision
 
 - Write the record in the same branch as the work that applies it, or in a small docs pull request when there is no work yet.
-- Name it `NNNN-<topic>.md` with the next free number, and add its line to CLAUDE.md's project decisions list.
+- Name it `NNNN-<topic>.md` with the next free number, and add its line to CLAUDE.md's project decisions list, between `<!-- decisions:start -->` and `<!-- decisions:end -->`: `scripts/new-project.sh` empties that block, so a line outside it survives as a broken link.
 - A changed decision is edited in place, with the date of the change in its status line. A reversed one becomes `Status: superseded by NNNN`.
 - Only settled decisions get a record.
 

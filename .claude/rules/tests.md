@@ -4,6 +4,8 @@ paths:
   - "test/**"
   - "web/**/*.test.*"
   - "web/src/testing/**"
+  - ".mockery.yml"
+  - ".golangci.yml"
 ---
 
 ## Go tests: principles
@@ -109,6 +111,7 @@ paths:
 - Fake HTTP only through MSW handlers typed from the OpenAPI (`openapi-msw` on the generated `paths`).
 - Fail a test on an unhandled request. The setup records `request:unhandled` events and checks them after each test, because the app would turn a rejected fetch into an error state.
 - Never `vi.mock` a module of ours, with one exception: the locale switcher's unit test replaces `@/lib/i18n/navigation` (next-intl's navigation). Third-party boundaries that jsdom lacks (`next/navigation`, `next-themes`, the next-intl navigation) may be replaced.
+- Test a component's options and choices: a component's unit test checks the options it offers and the call a choice makes.
 - Render each test with a new `QueryClient` and declare its own handlers with `server.use(...)`.
 - Render a component inside `NextIntlClientProvider` with the English messages (`renderWithProviders`).
 - Name tests with `test("...")` starting with a lower-case verb and stating the behaviour (`"shows a toast when the delete fails"`).
